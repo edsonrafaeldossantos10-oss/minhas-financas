@@ -36,10 +36,12 @@ const Cadastro = {
     const tela = document.createElement('div');
     tela.className = 'cadastro-tela';
     tela.innerHTML = `
+      <div class="cadastro-capa"><div>
+        <h1>Minhas<br>Finanças</h1>
+        ${grafismoHTML()}
+      </div></div>
       <form class="cadastro-form" novalidate>
-        <div class="logo">${icon('carteira', 28)}</div>
-        <h1>${nome ? 'Confirme seu cadastro' : 'Crie seu cadastro'}</h1>
-        <p class="texto-suave">Leva menos de um minuto. Seus dados ficam só neste aparelho.</p>
+        <p class="texto-suave">${nome ? 'Confirme ou troque seu nome.' : 'Diga seu nome para começar.'} Seus dados ficam só neste aparelho.</p>
 
         <div class="campo">
           <label for="cad-nome">Seu nome</label>

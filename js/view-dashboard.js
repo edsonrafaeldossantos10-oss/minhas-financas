@@ -26,46 +26,44 @@ Views.dashboard = {
     const positivo = resumo.resultado >= 0;
     const ocultando = App.ocultandoValores();
 
+    // as duas barras usam a mesma escala, para comparar de relance
+    const maiorFluxo = Math.max(resumo.receitas, resumo.despesas, 1);
+
     const comecando = ultimosLancamentos.length === 0;
     const passos = [
       { feito: !!nome, t: 'Faça seu cadastro', s: 'Toque para alterar seu nome', acao: 'definirNome' },
       { feito: contas.length > 1 || contas.some((c) => Number(c.saldoInicial) !== 0), t: 'Cadastre suas contas', s: 'Conta corrente, poupança, carteira… com o saldo de hoje', acao: 'irContas' },
       { feito: cartoesResumo.temCartoes, t: 'Adicione seus cartões', s: 'Limite, dia de fechamento e de vencimento', acao: 'verCartoes' },
-      { feito: false, t: 'Faça seu primeiro lançamento', s: 'Toque no botão dourado + abaixo', acao: 'lancar' },
+      { feito: false, t: 'Faça seu primeiro lançamento', s: 'Toque no botão + abaixo', acao: 'lancar' },
     ];
 
     return `
-      <div class="saudacao">
-        <div class="ola">${saudacaoDoHorario()}${nome ? ',' : ''}</div>
-        <div class="nome">${nome ? escapeHTML(nome) : 'Boas-vindas'}</div>
-        ${nome ? `<div class="ola" style="margin-top:4px;">${comecando ? 'Vamos começar a organizar suas finanças.' : 'Confira o resumo do seu mês.'}</div>` : ''}
-      </div>
-
-      <div class="kpi-saldo">
+      <div class="abertura">
+        <div class="ola">${saudacaoDoHorario()}${nome ? ', ' + escapeHTML(nome) : ''}</div>
         <div class="topo">
-          <div class="rotulo">Saldo total</div>
-          <button class="olho" data-action="alternarOcultar" aria-label="${ocultando ? 'Mostrar valores' : 'Ocultar valores'}">${icon(ocultando ? 'olhoFechado' : 'olho', 17)}</button>
+          <div class="rotulo">Saldo total em ${formatDateBR(todayISODate())}</div>
+          <button class="olho" data-action="alternarOcultar" aria-label="${ocultando ? 'Mostrar valores' : 'Ocultar valores'}">${icon(ocultando ? 'olhoFechado' : 'olho', 22)}</button>
         </div>
-        <div class="valor sensivel">${dinheiroHTML(saldoTotal)}</div>
-        <div class="sub">Em todas as contas · ${monthLabel(year, month)}</div>
-        <div class="linha-resumo">
-          <div class="bloco receita">
-            <span class="bolinha">${icon('receita', 16)}</span>
-            <div><div class="r">Receitas</div><div class="v sensivel">${dinheiroHTML(resumo.receitas)}</div></div>
-          </div>
-          <div class="bloco despesa">
-            <span class="bolinha">${icon('despesa', 16)}</span>
-            <div><div class="r">Despesas</div><div class="v sensivel">${dinheiroHTML(resumo.despesas)}</div></div>
-          </div>
+        <div class="valor ${formatBRL(saldoTotal).length > 13 ? 'longo' : ''}">${dinheiroHTML(saldoTotal)}</div>
+        <div class="fluxo">
+          <div class="linha receitas"><span>Receitas do mês</span><strong>${dinheiroHTML(resumo.receitas)}</strong>
+            <div class="trilho"><i style="width:${(resumo.receitas / maiorFluxo) * 100}%"></i></div></div>
+          <div class="linha despesas"><span>Despesas do mês</span><strong>${dinheiroHTML(resumo.despesas)}</strong>
+            <div class="trilho"><i style="width:${(resumo.despesas / maiorFluxo) * 100}%"></i></div></div>
         </div>
+        ${grafismoHTML()}
       </div>
 
       <div class="atalhos">
-        <button class="atalho" data-action="ir" data-view="contas"><span class="circ icone-tipo transferencia">${icon('banco', 19)}</span>Contas</button>
-        <button class="atalho" data-action="ir" data-view="recorrentes"><span class="circ icone-tipo despesa">${icon('repetir', 19)}</span>Fixas</button>
-        <button class="atalho" data-action="ir" data-view="metas"><span class="circ icone-tipo ouro">${icon('meta', 19)}</span>Metas</button>
-        <button class="atalho" data-action="ir" data-view="calendario"><span class="circ icone-tipo investimento">${icon('calendario', 19)}</span>Agenda</button>
+        <button class="atalho" data-action="ir" data-view="contas">${icon('banco', 24)}Contas</button>
+        <button class="atalho" data-action="ir" data-view="recorrentes">${icon('repetir', 24)}Fixas</button>
+        <button class="atalho" data-action="ir" data-view="metas">${icon('meta', 24)}Metas</button>
+        <button class="atalho" data-action="ir" data-view="calendario">${icon('calendario', 24)}Agenda</button>
       </div>
+      <button class="chamada-voz" data-action="ir" data-view="falar">
+        <span class="bola">${icon('microfone', 24)}</span>
+        <span><span class="t">Lançar falando</span><span class="s">"Saída 50, posto de gasolina"</span></span>
+      </button>
 
       ${comecando ? `
       <div class="section-title">Primeiros passos</div>
@@ -91,14 +89,14 @@ Views.dashboard = {
         ${comparativo.anterior.despesas > 0 ? `
         <div class="comparativo-box mt-12 ${comparativo.deltaDespesasPct <= 0 ? 'positivo' : 'negativo'}">
           <span class="selo">${icon(comparativo.deltaDespesasPct <= 0 ? 'receita' : 'despesa', 18)}</span>
-          <span class="texto">Você gastou <strong>${Math.abs(comparativo.deltaDespesasPct).toFixed(1)}% ${comparativo.deltaDespesasPct <= 0 ? 'menos' : 'mais'}</strong> que no mês passado (${dinheiroHTML(comparativo.anterior.despesas)}).</span>
+          <span class="texto">Você gastou <strong>${Math.abs(comparativo.deltaDespesasPct).toFixed(1).replace('.', ',')}% ${comparativo.deltaDespesasPct <= 0 ? 'menos' : 'mais'}</strong> que no mês passado (${dinheiroHTML(comparativo.anterior.despesas)}).</span>
         </div>` : ''}
       </div>` : ''}
 
       ${insights.length ? `
       <div class="section-title">Análise do mês</div>
       <div class="card card-destaque">
-        ${insights.map((i) => `<div class="insight-item"><span class="emoji">${i.emoji}</span><span>${i.texto}</span></div>`).join('')}
+        ${insights.map((i) => `<div class="insight-item"><span class="emoji">${icon(i.emoji, 20)}</span><span>${i.texto}</span></div>`).join('')}
       </div>` : ''}
 
       ${cartoesResumo.temCartoes ? `
@@ -109,9 +107,9 @@ Views.dashboard = {
           <div class="kpi-mini"><div class="rotulo">Limite disponível</div><div class="valor sensivel">${dinheiroHTML(cartoesResumo.limiteDisponivel)}</div></div>
         </div>
         <div class="mini-barra-limite"><div class="fill" style="width:${Math.min(100, cartoesResumo.pctUtilizado)}%; background:${cartoesResumo.pctUtilizado > 85 ? 'var(--cor-despesa)' : 'var(--cor-ouro)'}"></div></div>
-        <div class="texto-fraco mt-8">${cartoesResumo.pctUtilizado.toFixed(0)}% do limite usado · ${dinheiroHTML(cartoesResumo.limiteUtilizado)} de ${dinheiroHTML(cartoesResumo.limiteTotal)}</div>
-        ${cartoesResumo.faturaFechada > 0 ? `<div class="texto-suave mt-8" style="color:var(--cor-alerta)">${icon('alerta', 14, '')} Fatura fechada a pagar: <strong>${dinheiroHTML(cartoesResumo.faturaFechada)}</strong></div>` : ''}
-        ${cartoesResumo.proximaFatura ? `<div class="texto-suave mt-8">Próximo vencimento: <strong>${escapeHTML(cartoesResumo.proximaFatura.cartao)}</strong> · ${dinheiroHTML(cartoesResumo.proximaFatura.valor)} em ${formatDateBR(cartoesResumo.proximaFatura.vencimento)}</div>` : ''}
+        <div class="texto-fraco mt-8">${cartoesResumo.pctUtilizado.toFixed(0)}% do limite usado, ${dinheiroHTML(cartoesResumo.limiteUtilizado)} de ${dinheiroHTML(cartoesResumo.limiteTotal)}</div>
+        ${cartoesResumo.faturaFechada > 0 ? `<div class="texto-suave mt-8 texto-alerta">Fatura fechada a pagar: <strong>${dinheiroHTML(cartoesResumo.faturaFechada)}</strong></div>` : ''}
+        ${cartoesResumo.proximaFatura ? `<div class="texto-suave mt-8">Próximo vencimento: <strong>${escapeHTML(cartoesResumo.proximaFatura.cartao)}</strong>, ${dinheiroHTML(cartoesResumo.proximaFatura.valor)} em ${formatDateBR(cartoesResumo.proximaFatura.vencimento)}</div>` : ''}
       </div>` : ''}
 
       ${recorrentes.length ? `
@@ -122,10 +120,10 @@ Views.dashboard = {
             <span class="icone-tipo ${r.status === 'vencido' ? 'despesa' : 'neutro'}">${icon('calendario', 18)}</span>
             <div class="info">
               <div class="desc">${escapeHTML(r.descricao)}</div>
-              <div class="meta">${dinheiroHTML(r.valor)} · vence ${formatDateBR(r.vencimento)}</div>
+              <div class="meta">${dinheiroHTML(r.valor)}, vence ${formatDateBR(r.vencimento)}</div>
             </div>
             <span class="badge ${r.status}">${rotuloStatus(r.status)}</span>
-          </div>`).join('') : vazioMini('🎉', 'Tudo pago por aqui. Nenhuma conta pendente.')}
+          </div>`).join('') : vazioMini('ok', 'Tudo pago por aqui. Nenhuma conta pendente.')}
       </div>` : ''}
 
       ${categoriasDespesa.length ? `
@@ -134,8 +132,8 @@ Views.dashboard = {
         ${categoriasDespesa.map((c, i) => `
           <div class="categoria-linha">
             <div class="topo">
-              <span class="nome"><span class="emo">${iconeCategoria(c.categoria)}</span>${escapeHTML(c.categoria)}</span>
-              <span class="valores"><strong class="sensivel">${dinheiroHTML(c.valor)}</strong> · ${c.pct.toFixed(0)}%</span>
+              <span class="nome">${iconeCategoria(c.categoria, 18)}${escapeHTML(c.categoria)}</span>
+              <span class="valores"><strong class="sensivel">${dinheiroHTML(c.valor)}</strong>, ${c.pct.toFixed(0)}%</span>
             </div>
             <div class="barra"><div class="fill" style="width:${c.pct}%; background:${paleta[i % paleta.length]}"></div></div>
           </div>
@@ -160,15 +158,9 @@ Views.dashboard = {
 
       <div class="secao-topo">Últimos lançamentos ${recentes.length ? `<button class="link" data-action="verHistorico">Histórico ${icon('direita', 14)}</button>` : ''}</div>
       <div class="card">
-        ${recentes.length ? recentes.map(itemLancamentoHTML).join('') : vazioMini('🧾', 'Nenhum lançamento ainda.<br>Toque no botão <strong>+</strong> para registrar o primeiro.')}
+        ${recentes.length ? recentes.map(itemLancamentoHTML).join('') : vazioMini('recibo', 'Nenhum lançamento ainda.<br>Toque no botão <strong>+</strong> para registrar o primeiro.')}
       </div>
     `;
-  },
-
-  async onMount() {
-    const nome = await Store.nomeUsuario();
-    const el = document.getElementById('header-titulo');
-    if (el && nome) el.textContent = `Finanças de ${nome}`;
   },
 
   actions: {
@@ -192,34 +184,34 @@ function rotuloStatus(status) {
   return { pago: 'Pago', proximo: 'Vence logo', vencido: 'Vencida', futuro: 'Em dia' }[status] || status;
 }
 
-function vazioMini(emoji, texto) {
-  return `<div class="vazio"><div class="emoji">${emoji}</div><div>${texto}</div></div>`;
+function vazioMini(icone, texto) {
+  return `<div class="vazio"><div class="emoji">${icon(icone, 20)}</div><div>${texto}</div></div>`;
 }
 
 const ICONE_TIPO = { receita: 'receita', despesa: 'despesa', transferencia: 'transferencia', investimento: 'investimento' };
 const SINAL_TIPO = { receita: '+ ', despesa: '− ', transferencia: '', investimento: '' };
 
 const ICONES_CATEGORIA = {
-  'Alimentação': '🍽️', 'Supermercado': '🛒', 'Moradia': '🏠', 'Energia': '💡', 'Água': '💧',
-  'Internet': '📶', 'Telefone': '📱', 'Transporte': '🚗', 'Combustível': '⛽', 'Saúde': '🩺',
-  'Educação': '📚', 'Lazer': '🎬', 'Compras': '🛍️', 'Assinaturas': '🔁', 'Financiamentos': '🏦',
-  'Impostos': '🧾', 'Faturas': '💳', 'Outros': '📦', 'Salário': '💼', 'Renda extra': '✨',
-  'Freelance': '💻', 'Reembolso': '↩️', 'Investimentos': '📈', 'Beleza': '💅', 'Pets': '🐾',
-  'Vestuário': '👗', 'Filhos': '🧸', 'Presentes': '🎁', 'Viagem': '✈️', 'Farmácia': '💊',
+  'Alimentação': 'talheres', 'Supermercado': 'carrinho', 'Moradia': 'casa', 'Energia': 'lampada', 'Água': 'gota',
+  'Internet': 'wifi', 'Telefone': 'celular', 'Transporte': 'carro', 'Combustível': 'combustivel', 'Saúde': 'saude',
+  'Educação': 'estudo', 'Lazer': 'cinema', 'Compras': 'sacola', 'Assinaturas': 'repetir', 'Financiamentos': 'predio',
+  'Impostos': 'recibo', 'Faturas': 'cartao', 'Outros': 'caixa', 'Salário': 'maleta', 'Renda extra': 'extra',
+  'Freelance': 'laptop', 'Reembolso': 'retorno', 'Investimentos': 'investimento', 'Beleza': 'tesoura', 'Pets': 'pata',
+  'Vestuário': 'camiseta', 'Filhos': 'bebe', 'Presentes': 'presente', 'Viagem': 'aviao', 'Farmácia': 'remedio',
 };
 
-function iconeCategoria(categoria) {
-  return ICONES_CATEGORIA[categoria] || '🔸';
+function iconeCategoria(categoria, tamanho = 20) {
+  return icon(ICONES_CATEGORIA[categoria] || 'etiqueta', tamanho);
 }
 
 function itemLancamentoHTML(t) {
   const credito = t.tipo === 'despesa' && t.formaPagamento === 'credito';
   return `
     <div class="lista-item" data-action="abrirLancamento" data-id="${t.id}">
-      <span class="icone-tipo ${credito ? 'ouro' : t.tipo}">${credito ? icon('cartao', 18) : (t.categoria && ICONES_CATEGORIA[t.categoria] && t.tipo === 'despesa' ? ICONES_CATEGORIA[t.categoria] : icon(ICONE_TIPO[t.tipo], 18))}</span>
+      <span class="icone-tipo ${credito ? 'ouro' : t.tipo}">${credito || t.tipo !== 'despesa' ? icon(credito ? 'cartao' : ICONE_TIPO[t.tipo], 20) : iconeCategoria(t.categoria)}</span>
       <div class="info">
         <div class="desc">${escapeHTML(t.descricao)}</div>
-        <div class="meta">${formatDateBR(t.data)}${t.categoria ? ' · ' + escapeHTML(t.categoria) : ''}${credito ? ' · crédito' : ''}</div>
+        <div class="meta">${formatDateBR(t.data)}${t.categoria ? ', ' + escapeHTML(t.categoria) : ''}${credito ? ', crédito' : ''}</div>
       </div>
       <span class="valor ${t.tipo} sensivel">${SINAL_TIPO[t.tipo]}${dinheiroHTML(t.valor)}</span>
     </div>`;

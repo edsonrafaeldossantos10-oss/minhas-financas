@@ -32,6 +32,16 @@ const Store = {
     return saldo;
   },
 
+  // Conta sugerida: a do último lançamento; sem nenhum, a primeira que não
+  // seja a "Dinheiro" criada pelo app.
+  async contaPadraoId() {
+    const [contas, transacoes] = await Promise.all([this.listContas(), DB.getAll('transacoes')]);
+    const ultima = transacoes.filter((t) => t.contaId && contas.some((c) => c.id === t.contaId))
+      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))[0];
+    if (ultima) return ultima.contaId;
+    return (contas.find((c) => c.nome !== 'Dinheiro') || contas[0] || {}).id || null;
+  },
+
   async listContasComSaldo(ate = todayISODate()) {
     const [contas, transacoes] = await Promise.all([this.listContas(), DB.getAll('transacoes')]);
     const result = [];
@@ -423,27 +433,27 @@ const Store = {
     if (categoriasDespesa.length > 0) {
       const top = categoriasDespesa[0];
       insights.push({
-        emoji: '🛒',
+        emoji: 'barras',
         texto: `${escapeHTML(top.categoria)} foi sua maior categoria de despesas este mês (${dinheiroHTML(top.valor)}, ${top.pct.toFixed(0)}%).`,
       });
     }
 
     if (atual.despesas > 0 && comparativo.anterior.despesas > 0) {
       if (deltaDespesasPct <= -1) {
-        insights.push({ emoji: '📉', texto: `Você gastou ${Math.abs(deltaDespesasPct).toFixed(0)}% menos que no mês passado.` });
+        insights.push({ emoji: 'desce', texto: `Você gastou ${Math.abs(deltaDespesasPct).toFixed(0)}% menos que no mês passado.` });
       } else if (deltaDespesasPct >= 1) {
-        insights.push({ emoji: '📈', texto: `Você gastou ${deltaDespesasPct.toFixed(0)}% mais que no mês passado.` });
+        insights.push({ emoji: 'sobe', texto: `Você gastou ${deltaDespesasPct.toFixed(0)}% mais que no mês passado.` });
       }
     }
 
     if (atual.despesas > 0 && atual.despesasCredito > 0) {
       const pctCartao = (atual.despesasCredito / atual.despesas) * 100;
       if (pctCartao >= 1) {
-        insights.push({ emoji: '💳', texto: `Compras no cartão representam ${pctCartao.toFixed(0)}% das suas despesas deste mês.` });
+        insights.push({ emoji: 'cartao', texto: `Compras no cartão representam ${pctCartao.toFixed(0)}% das suas despesas deste mês.` });
       }
     }
     if (cartoesResumo.pctUtilizado >= 80) {
-      insights.push({ emoji: '⚠️', texto: `Você já usou ${cartoesResumo.pctUtilizado.toFixed(0)}% do limite total dos cartões.` });
+      insights.push({ emoji: 'alerta', texto: `Você já usou ${cartoesResumo.pctUtilizado.toFixed(0)}% do limite total dos cartões.` });
     }
 
     const metaEmProgresso = metas
@@ -451,13 +461,13 @@ const Store = {
       .map((m) => ({ ...m, pct: (m.valorAtual / m.valorMeta) * 100 }))
       .sort((a, b) => b.pct - a.pct)[0];
     if (metaEmProgresso && metaEmProgresso.pct >= 50) {
-      insights.push({ emoji: '🎯', texto: `Você está a ${(100 - metaEmProgresso.pct).toFixed(0)}% de atingir sua meta "${escapeHTML(metaEmProgresso.nome)}".` });
+      insights.push({ emoji: 'meta', texto: `Você está a ${(100 - metaEmProgresso.pct).toFixed(0)}% de atingir sua meta "${escapeHTML(metaEmProgresso.nome)}".` });
     }
 
     if (atual.resultado < 0) {
-      insights.push({ emoji: '⚠️', texto: `Suas despesas ficaram maiores que suas receitas este mês (${dinheiroHTML(atual.resultado)}).` });
+      insights.push({ emoji: 'alerta', texto: `Suas despesas ficaram maiores que suas receitas este mês (${dinheiroHTML(atual.resultado)}).` });
     } else if (atual.receitas > 0) {
-      insights.push({ emoji: '✅', texto: `Você economizou ${dinheiroHTML(atual.resultado)} este mês.` });
+      insights.push({ emoji: 'ok', texto: `Você economizou ${dinheiroHTML(atual.resultado)} este mês.` });
     }
 
     return insights.slice(0, 4);

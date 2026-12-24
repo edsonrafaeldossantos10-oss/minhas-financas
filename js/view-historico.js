@@ -35,7 +35,7 @@ Views.historico = {
       tipo: this.filtro.tipo || undefined,
       busca: this.filtro.busca || undefined,
     });
-    if (transacoes.length === 0) return `<div class="card mt-12">${vazioMini('🔎', 'Nenhum lançamento encontrado com esses filtros.')}</div>`;
+    if (transacoes.length === 0) return `<div class="card mt-12">${vazioMini('busca', 'Nenhum lançamento encontrado com esses filtros.')}</div>`;
     const entradas = transacoes.filter((t) => t.tipo === 'receita').reduce((s, t) => s + t.valor, 0);
     const saidas = transacoes.filter(ehDespesaReal).reduce((s, t) => s + t.valor, 0);
     const grupos = agruparPorData(transacoes);

@@ -217,7 +217,7 @@ const DB = {
     const marca = await this.get('configuracoes', 'reset_unico');
     if (marca && marca.valor === RESET_UNICO_ID) return false;
     await this.wipeAll();
-    try { localStorage.removeItem('mf_tema'); } catch (e) {}
+    try { localStorage.removeItem('mf_tema_v4'); } catch (e) {}
     await this.marcarResetUnicoFeito();
     return true;
   },

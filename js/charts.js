@@ -1,12 +1,9 @@
 // Gráficos simples desenhados em <canvas>, sem bibliotecas externas — assim
 // os relatórios continuam funcionando 100% offline, sem depender de CDN.
 
-// Paleta "de apoio" para diferenciar categorias num gráfico (precisa de
-// várias cores distintas, não dá pra usar só amarelo em tudo). A primeira
-// cor muda com o tema (amarelo no escuro, teal no claro) — as demais são
-// fixas, escolhidas pra não brigar visualmente com a identidade
-// preto+amarelo nem com o teal do tema claro.
-const PALETA_APOIO = ['#6CA8FF', '#FF6B81', '#B49CFF', '#3DD598', '#F59E8B', '#5ED3E6', '#F4A3C8', '#C9B27C'];
+// Paleta das categorias: cores chapadas da identidade, no claro e no escuro.
+const PALETA_CLARO = ['#2340C8', '#FFC42E', '#C9301F', '#0B7A4B', '#141B3C', '#7FB2F0', '#E88C7D', '#0B7285', '#A3ABC4'];
+const PALETA_ESCURO = ['#FFC42E', '#93A8FF', '#FF8272', '#4CC98D', '#F1F4FD', '#5CC7D8', '#B8860B', '#F5B5AB', '#7480B4'];
 
 // Lê as cores atuais do tema (claro/escuro) direto do CSS, para o texto e as
 // cores dos gráficos continuarem coerentes e legíveis com o tema ativo.
@@ -16,7 +13,7 @@ function corTema(variavel, fallback) {
 }
 
 function paletaAtual() {
-  return [corTema('--cor-ouro', '#E6B94C'), ...PALETA_APOIO];
+  return Theme.atual() === 'escuro' ? PALETA_ESCURO : PALETA_CLARO;
 }
 
 function hexParaRgba(hex, alpha) {
@@ -57,7 +54,7 @@ function desenharBarras(canvas, dados) {
   const larguraDisponivel = w - padSide * 2;
   const n = dados.length;
   const gap = 10;
-  const barW = Math.max(14, (larguraDisponivel - gap * (n - 1)) / n);
+  const barW = Math.min(88, Math.max(14, (larguraDisponivel - gap * (n - 1)) / n));
   const areaH = h - padTop - padBottom;
   const corTexto = corTema('--cor-texto', '#1B2422');
   const corTextoSuave = corTema('--cor-texto-suave', '#61706C');
@@ -67,16 +64,16 @@ function desenharBarras(canvas, dados) {
     const barH = Math.max(3, (d.valor / max) * areaH);
     const y = padTop + (areaH - barH);
     ctx.fillStyle = d.cor || corTema('--cor-primaria', '#0F766E');
-    roundRectPath(ctx, x, y, barW, barH, 6);
+    roundRectPath(ctx, x, y, barW, barH, 0);
     ctx.fill();
 
     ctx.fillStyle = corTexto;
-    ctx.font = '700 11px -apple-system, sans-serif';
+    ctx.font = '700 13px Archivo, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(formatCompacto(d.valor), x + barW / 2, y - 6);
 
     ctx.fillStyle = corTextoSuave;
-    ctx.font = '600 10.5px -apple-system, sans-serif';
+    ctx.font = '600 12px Archivo, sans-serif';
     const label = d.label.length > 9 ? d.label.slice(0, 8) + '…' : d.label;
     ctx.fillText(label, x + barW / 2, h - padBottom + 16);
   });
@@ -117,7 +114,7 @@ function desenharDonut(canvas, dados) {
 
   ctx.fillStyle = corTema('--cor-texto', '#1B2422');
   ctx.textAlign = 'center';
-  ctx.font = '800 15px -apple-system, sans-serif';
+  ctx.font = '800 20px Archivo, sans-serif';
   ctx.fillText(formatCompacto(total), cx, cy + 5);
 }
 
@@ -139,7 +136,7 @@ function desenharLinha(canvas, pontos) {
     y: padTop + areaH - ((p.valor - min) / range) * areaH,
   }));
 
-  const corPrimaria = corTema('--cor-ouro', '#E6B94C');
+  const corPrimaria = corTema('--cor-texto-destaque', '#2340C8');
 
   ctx.beginPath();
   coords.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
@@ -163,7 +160,7 @@ function desenharLinha(canvas, pontos) {
     ctx.fillStyle = corPrimaria;
     ctx.fill();
     ctx.fillStyle = corTextoSuave;
-    ctx.font = '600 10px -apple-system, sans-serif';
+    ctx.font = '600 12px Archivo, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(pontos[i].label, c.x, h - 8);
   });
@@ -180,6 +177,9 @@ function roundRectPath(ctx, x, y, w, h, r) {
 }
 
 function formatCompacto(valor) {
-  if (Math.abs(valor) >= 1000) return `${(valor / 1000).toFixed(valor >= 10000 ? 0 : 1)}k`;
-  return valor.toFixed(0);
+  const abs = Math.abs(valor);
+  const n = (v, casas) => v.toLocaleString('pt-BR', { maximumFractionDigits: casas });
+  if (abs >= 1e6) return `${n(valor / 1e6, 1)} mi`;
+  if (abs >= 1000) return `${n(valor / 1000, abs >= 10000 ? 0 : 1)} mil`;
+  return n(valor, 0);
 }

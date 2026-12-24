@@ -1,35 +1,28 @@
 // ---------------------------------------------------------------------------
-// Modo claro/escuro. Guardado em localStorage (config simples de aparência,
-// não é dado financeiro — esses continuam só no IndexedDB, via db.js). A
-// aplicação inicial (antes da 1ª pintura) acontece no script inline do
-// index.html; este arquivo cuida da troca em tempo real pelo toggle em
-// Configurações > Aparência.
-//
-// V2.1: a identidade PRETO+AMARELO (escuro) é o padrão do app — por isso
-// "sem preferência salva" conta como 'escuro' aqui, e só o tema 'claro'
-// precisa de um atributo explícito no <html> (ver index.html).
+// Tema claro/escuro. Guardado em localStorage (só aparência; os dados
+// financeiros ficam no IndexedDB). A aplicação antes da primeira pintura é o
+// script do index.html; aqui fica a troca pelo botão em Configurações.
+// V4: claro é o padrão. A chave mudou para todos verem a identidade nova.
 // ---------------------------------------------------------------------------
 
 const Theme = {
-  CHAVE: 'mf_tema',
+  CHAVE: 'mf_tema_v4',
 
   atual() {
     try {
-      return localStorage.getItem(this.CHAVE) === 'claro' ? 'claro' : 'escuro';
+      return localStorage.getItem(this.CHAVE) === 'escuro' ? 'escuro' : 'claro';
     } catch (e) {
-      return 'escuro';
+      return 'claro';
     }
   },
 
   aplicar(tema) {
     const claro = tema === 'claro';
     if (claro) {
-      document.documentElement.setAttribute('data-theme', 'claro');
-    } else {
       document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', 'escuro');
     }
-    const meta = document.getElementById('meta-theme-color');
-    if (meta) meta.setAttribute('content', claro ? '#F5F3EE' : '#09090B');
     try {
       localStorage.setItem(this.CHAVE, claro ? 'claro' : 'escuro');
     } catch (e) {}

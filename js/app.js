@@ -34,8 +34,7 @@ const App = {
 
   async iniciar() {
     await openDB();
-    const zerou = await DB.resetUnicoSeNecessario();
-    if (zerou) Theme.aplicar('escuro');
+    if (await DB.resetUnicoSeNecessario()) Theme.aplicar('claro');
     await seedIfNeeded();
     this.aplicarOcultarValores();
     this.renderShell();
@@ -120,6 +119,7 @@ const App = {
   navigate(view, params = {}, { pushHash = true } = {}) {
     if (!Views[view]) view = 'dashboard';
     this.fecharModaisAbertos();
+    if (view !== 'falar') Views.falar.pararVoz(); // nunca deixa o microfone ligado
     this.current = { view, params };
     if (pushHash) {
       const qs = new URLSearchParams(params).toString();
@@ -146,14 +146,12 @@ const App = {
     const titulo = typeof def.titulo === 'function' ? def.titulo(params) : def.titulo;
     document.getElementById('header-titulo').textContent = titulo || 'Minhas Finanças';
     document.getElementById('app-header').classList.toggle('com-voltar', !VIEWS_RAIZ.includes(view));
+    document.getElementById('app-header').classList.toggle('no-inicio', view === 'dashboard');
     const html = await def.render(params);
     // se a pessoa navegou para outra tela enquanto esta carregava, descarta
     if (this.current.view !== view || this.current.params !== params) return;
     const viewEl = document.getElementById('view');
     viewEl.innerHTML = html;
-    viewEl.style.animation = 'none';
-    void viewEl.offsetWidth; // reinicia a animação de entrada
-    viewEl.style.animation = '';
     if (def.onMount) await def.onMount(params);
 
     document.querySelectorAll('#bottom-nav [data-nav]').forEach((btn) => {
@@ -270,7 +268,7 @@ const App = {
       window.__modalHandlers.__confirmar_ok = () => { this.closeModal('confirm-modal'); resolve(true); };
       window.__modalHandlers.__confirmar_no = () => { this.closeModal('confirm-modal'); resolve(false); };
       const overlay = this.showModal(`
-        <h2 style="margin-bottom:8px; font-size:19px; letter-spacing:-0.02em;">${escapeHTML(titulo)}</h2>
+        <h2>${escapeHTML(titulo)}</h2>
         <p class="texto-suave" style="margin-bottom:20px;">${escapeHTML(mensagem)}</p>
         <div style="display:flex; gap:10px;">
           <button class="btn btn-outline" data-modal-action="__confirmar_no">${escapeHTML(textoCancelar)}</button>
@@ -317,6 +315,7 @@ const App = {
         <h2>Novo lançamento</h2>
         <button class="fechar" data-close-modal aria-label="Fechar">${icon('fechar', 16)}</button>
       </div>
+      ${opcao('__ir_falar', 'ouro', 'microfone', 'Falar ou escrever', 'Diga tudo de uma vez e só confirme')}
       ${opcao('__ir_despesa', 'despesa', 'despesa', 'Despesa', 'Dinheiro que saiu (débito, Pix, dinheiro)')}
       ${opcao('__ir_cartao', 'ouro', 'cartao', 'Compra no cartão', 'No crédito, à vista ou parcelado')}
       ${opcao('__ir_receita', 'receita', 'receita', 'Receita', 'Dinheiro que entrou')}
@@ -331,6 +330,10 @@ const App = {
         this.navigate('lancar', { tipo });
       };
     });
+    window.__modalHandlers.__ir_falar = () => {
+      this.closeModal('seletor-modal');
+      this.navigate('falar');
+    };
     window.__modalHandlers.__ir_cartao = () => {
       this.closeModal('seletor-modal');
       this.navigate('lancar', { tipo: 'despesa', formaPagamento: 'credito' });

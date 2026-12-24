@@ -17,23 +17,23 @@ Views.recorrentes = {
       </div>` : ''}
       ${lista.length ? lista.map((r) => `
         <div class="card">
-          <div class="lista-item" style="padding:0; border:none;">
-            <span class="icone-tipo ${r.status === 'vencido' ? 'despesa' : r.status === 'pago' ? 'receita' : 'neutro'}">${r.categoria && ICONES_CATEGORIA[r.categoria] ? ICONES_CATEGORIA[r.categoria] : icon('repetir', 18)}</span>
+          <div class="lista-item solto">
+            <span class="icone-tipo ${r.status === 'vencido' ? 'despesa' : r.status === 'pago' ? 'receita' : 'neutro'}">${iconeCategoria(r.categoria)}</span>
             <div class="info">
               <div class="desc">${escapeHTML(r.descricao)}</div>
-              <div class="meta">${descricaoVencimento(r)} · ${r.status === 'vencido' ? 'venceu' : 'próximo'} ${formatDateBR(r.vencimento)}</div>
+              <div class="meta quebra">${descricaoVencimento(r)}, ${r.status === 'vencido' ? 'venceu' : 'próximo'} ${formatDateBR(r.vencimento)}</div>
             </div>
             <span class="badge ${r.status}">${rotuloStatus(r.status)}</span>
           </div>
           <div class="resultado-linha mt-12">
-            <div style="font-weight:750; font-size:18px; letter-spacing:-0.02em;" class="sensivel">${dinheiroHTML(r.valor)}</div>
+            <div class="valor-medio">${dinheiroHTML(r.valor)}</div>
             <div class="linha-botoes">
               ${r.status !== 'pago' ? `<button class="btn btn-primario btn-sm" data-action="pagar" data-id="${r.id}" data-ciclo="${r.ciclo}">${icon('check', 16)} Pagar</button>` : ''}
               <button class="btn btn-outline btn-sm" data-action="editar" data-id="${r.id}" aria-label="Editar">${icon('editar', 16)}</button>
             </div>
           </div>
         </div>
-      `).join('') : `<div class="card">${vazioMini('📅', 'Nenhuma conta fixa ainda.<br>Cadastre contas que se repetem — aluguel, luz, internet, streaming — e o app avisa quando estiverem perto de vencer.')}</div>`}
+      `).join('') : `<div class="card">${vazioMini('calendario', 'Nenhuma conta fixa ainda.<br>Cadastre contas que se repetem — aluguel, luz, internet, streaming — e o app avisa quando estiverem perto de vencer.')}</div>`}
       <button class="btn btn-secundario mt-16" data-action="nova">${icon('mais', 18)} Nova conta fixa</button>
     `;
   },

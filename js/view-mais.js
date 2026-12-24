@@ -29,7 +29,7 @@ Views.mais = {
             <span class="seta">${icon('direita', 18)}</span>
           </div>
         `).join('')}
-      </div>`).join('') + `<div class="texto-fraco texto-centro mt-16">Minhas Finanças · versão ${APP_VERSION}</div>`;
+      </div>`).join('') + `<div class="texto-fraco texto-centro mt-16">Minhas Finanças, versão ${APP_VERSION}</div>`;
   },
 
   actions: {

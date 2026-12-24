@@ -32,8 +32,8 @@ Views.relatorios = {
     const transacoes = await Store.listTransacoes({ inicio, fim });
     const receitas = transacoes.filter((t) => t.tipo === 'receita').reduce((s, t) => s + t.valor, 0);
     const despesas = transacoes.filter(ehDespesaReal).reduce((s, t) => s + t.valor, 0);
-    const corReceita = corTema('--cor-receita', '#3DD598');
-    const corDespesa = corTema('--cor-despesa', '#FF6B81');
+    const corReceita = corTema('--cor-receita', '#0B7A4B');
+    const corDespesa = corTema('--cor-despesa', '#C9301F');
 
     const porCategoria = {};
     transacoes.filter(ehDespesaReal).forEach((t) => {
@@ -75,16 +75,16 @@ Views.relatorios = {
         <div class="mt-12">
           ${categoriasOrdenadas.map(([cat, valor], i) => `
             <div class="lista-item">
-              <span style="width:12px; height:12px; border-radius:4px; background:${paleta[i % paleta.length]}; flex-shrink:0;"></span>
+              <span class="amostra" style="background:${paleta[i % paleta.length]}"></span>
               <div class="info"><div class="desc">${escapeHTML(cat)}</div></div>
               <span class="valor despesa">${dinheiroHTML(valor)}</span>
             </div>`).join('')}
-        </div>` : vazioMini('📊', 'Sem despesas neste período.')}
+        </div>` : vazioMini('barras', 'Sem despesas neste período.')}
       </div>
 
       <div class="section-title">Gastos por cartão</div>
       <div class="card">
-        ${Object.keys(porCartao).length ? `<canvas class="sensivel" id="chart-cartoes" height="150" style="width:100%; height:150px;"></canvas>` : vazioMini('💳', 'Nenhum gasto no cartão neste período.')}
+        ${Object.keys(porCartao).length ? `<canvas class="sensivel" id="chart-cartoes" height="150" style="width:100%; height:150px;"></canvas>` : vazioMini('cartao', 'Nenhum gasto no cartão neste período.')}
       </div>
 
       <div class="section-title">Evolução do saldo (6 meses)</div>
@@ -102,19 +102,19 @@ Views.relatorios = {
         ${categoriasOrdenadas.slice(0, 5).map(([cat, valor], i) => `
           <div class="lista-item">
             <span class="icone-tipo neutro">${iconeCategoria(cat)}</span>
-            <div class="info"><div class="desc">${i + 1}º · ${escapeHTML(cat)}</div></div>
+            <div class="info"><div class="desc">${i + 1}º ${escapeHTML(cat)}</div></div>
             <span class="valor despesa">${dinheiroHTML(valor)}</span>
-          </div>`).join('') || vazioMini('🏆', 'Sem dados suficientes ainda.')}
+          </div>`).join('') || vazioMini('barras', 'Sem dados suficientes ainda.')}
       </div>
 
       <div class="section-title">Maiores despesas do período</div>
       <div class="card">
         ${maioresDespesas.length ? maioresDespesas.map((t, i) => `
           <div class="lista-item">
-            <span class="icone-tipo neutro" style="font-weight:700; font-size:13px;">${i + 1}º</span>
-            <div class="info"><div class="desc">${escapeHTML(t.descricao)}</div><div class="meta">${formatDateBR(t.data)}${t.categoria ? ' · ' + escapeHTML(t.categoria) : ''}</div></div>
+            <span class="posicao">${i + 1}</span>
+            <div class="info"><div class="desc">${escapeHTML(t.descricao)}</div><div class="meta">${formatDateBR(t.data)}${t.categoria ? ', ' + escapeHTML(t.categoria) : ''}</div></div>
             <span class="valor despesa">${dinheiroHTML(t.valor)}</span>
-          </div>`).join('') : vazioMini('🏆', 'Sem despesas neste período.')}
+          </div>`).join('') : vazioMini('barras', 'Sem despesas neste período.')}
       </div>
 
       <div class="section-title">Comparação mensal</div>
@@ -131,7 +131,7 @@ Views.relatorios = {
         ${comparativo.anterior.despesas > 0 ? `
         <div class="comparativo-box ${comparativo.deltaDespesasPct <= 0 ? 'positivo' : 'negativo'}">
           <span class="selo">${icon(comparativo.deltaDespesasPct <= 0 ? 'receita' : 'despesa', 18)}</span>
-          <span class="texto">Você gastou <strong>${Math.abs(comparativo.deltaDespesasPct).toFixed(1)}% ${comparativo.deltaDespesasPct <= 0 ? 'menos' : 'mais'}</strong> que no mês passado.</span>
+          <span class="texto">Você gastou <strong>${Math.abs(comparativo.deltaDespesasPct).toFixed(1).replace('.', ',')}% ${comparativo.deltaDespesasPct <= 0 ? 'menos' : 'mais'}</strong> que no mês passado.</span>
         </div>` : ''}
       </div>
     `;

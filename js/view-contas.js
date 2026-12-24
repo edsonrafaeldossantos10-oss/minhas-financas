@@ -7,7 +7,7 @@ Views.contas = {
     return `
       <div class="card card-destaque mb-12">
         <div class="texto-fraco">Saldo somado das contas</div>
-        <div class="valor-grande sensivel ${total >= 0 ? '' : 'negativo-txt'}" style="font-size:26px; font-weight:750; letter-spacing:-0.03em;">${dinheiroHTML(total)}</div>
+        <div class="valor-grande sensivel ${total >= 0 ? '' : 'negativo-txt'}">${dinheiroHTML(total)}</div>
       </div>
       <div class="card">
         ${contas.map((c) => `

@@ -17,16 +17,16 @@ Views.metas = {
         }
         return `
         <div class="card">
-          <div class="lista-item" style="padding:0; border:none;">
+          <div class="lista-item solto">
             <span class="icone-tipo ouro">${icon('meta', 19)}</span>
             <div class="info">
               <div class="desc">${escapeHTML(m.nome)}</div>
               <div class="meta">${m.prazo ? `Até ${formatDateBR(m.prazo)}` : 'Sem prazo definido'}</div>
             </div>
-            <span class="badge ${pct >= 100 ? 'pago' : 'futuro'}">${pct >= 100 ? 'Concluída 🎉' : pct + '%'}</span>
+            <span class="badge ${pct >= 100 ? 'pago' : 'futuro'}">${pct >= 100 ? 'Concluída' : pct + '%'}</span>
           </div>
           <div class="resultado-linha mt-12">
-            <div><span class="sensivel" style="font-weight:750; font-size:20px; letter-spacing:-0.02em;">${dinheiroHTML(m.valorAtual)}</span> <span class="texto-fraco">de ${dinheiroHTML(m.valorMeta)}</span></div>
+            <div><span class="valor-medio">${dinheiroHTML(m.valorAtual)}</span> <span class="texto-fraco">de ${dinheiroHTML(m.valorMeta)}</span></div>
           </div>
           <div class="progress-bar mt-8"><div class="fill" style="width:${pct}%"></div></div>
           ${porMes ? `<div class="texto-suave mt-8">${porMes}</div>` : ''}
@@ -36,7 +36,7 @@ Views.metas = {
             <button class="btn btn-outline btn-sm" data-action="editar" data-id="${m.id}" aria-label="Editar">${icon('editar', 16)}</button>
           </div>
         </div>`;
-      }).join('') : `<div class="card">${vazioMini('🎯', 'Nenhuma meta ainda.<br>Que tal começar pela reserva de emergência ou aquela viagem dos sonhos?')}</div>`}
+      }).join('') : `<div class="card">${vazioMini('meta', 'Nenhuma meta ainda.<br>Que tal começar pela reserva de emergência ou aquela viagem dos sonhos?')}</div>`}
       <button class="btn btn-secundario mt-16" data-action="nova">${icon('mais', 18)} Nova meta</button>
     `;
   },

@@ -6,7 +6,7 @@ Views.cartoes = {
     const transacoes = await DB.getAll('transacoes');
     if (!cartoes.length) {
       return `
-        <div class="card">${vazioMini('💳', 'Nenhum cartão cadastrado ainda.<br>Cadastre seus cartões para controlar faturas, limite e compras parceladas.')}</div>
+        <div class="card">${vazioMini('cartao', 'Nenhum cartão cadastrado ainda.<br>Cadastre seus cartões para controlar faturas, limite e compras parceladas.')}</div>
         <button class="btn btn-primario mt-16" data-action="novoCartao">${icon('mais', 18)} Adicionar cartão</button>`;
     }
     const linhas = await Promise.all(cartoes.map(async (c) => {
@@ -17,15 +17,15 @@ Views.cartoes = {
           <div class="cc-topo">
             <div>
               <div class="cc-nome">${escapeHTML(c.nome)}</div>
-              <div class="cc-banco">${escapeHTML(c.banco || 'Cartão de crédito')} · fecha dia ${c.diaFechamento} · vence dia ${c.diaVencimento}</div>
+              <div class="cc-banco">${escapeHTML(c.banco || 'Cartão de crédito')}, fecha dia ${c.diaFechamento}, vence dia ${c.diaVencimento}</div>
             </div>
             <span class="chip-cc"></span>
           </div>
           <div class="cc-rotulo">Fatura atual</div>
           <div class="cc-valor sensivel">${dinheiroHTML(r.faturaAtual)}</div>
-          <div class="cc-barra"><div class="fill" style="width:${pct}%; ${pct > 85 ? 'background:#FF6B81' : ''}"></div></div>
+          <div class="cc-barra"><div class="fill" style="width:${pct}%; ${pct > 85 ? 'background:#FF8272' : ''}"></div></div>
           <div class="cc-rodape"><span>Disponível <strong class="sensivel">${dinheiroHTML(r.limiteDisponivel)}</strong></span><span>Limite ${dinheiroHTML(c.limite)}</span></div>
-          ${r.faturaFechada > 0 ? `<div class="cc-rodape" style="color:#FFB547; margin-top:10px;"><span>Fatura fechada a pagar</span><strong>${dinheiroHTML(r.faturaFechada)}</strong></div>` : ''}
+          ${r.faturaFechada > 0 ? `<div class="cc-rodape pendente"><span>Fatura fechada a pagar</span><strong>${dinheiroHTML(r.faturaFechada)}</strong></div>` : ''}
         </div>`;
     }));
     return linhas.join('') + `<button class="btn btn-secundario mt-16" data-action="novoCartao">${icon('mais', 18)} Adicionar cartão</button>`;
@@ -121,13 +121,13 @@ Views['cartao-detalhe'] = {
         <div class="cc-topo">
           <div>
             <div class="cc-nome">${escapeHTML(cartao.nome)}</div>
-            <div class="cc-banco">${escapeHTML(cartao.banco || 'Cartão de crédito')} · fecha dia ${cartao.diaFechamento} · vence dia ${cartao.diaVencimento}</div>
+            <div class="cc-banco">${escapeHTML(cartao.banco || 'Cartão de crédito')}, fecha dia ${cartao.diaFechamento}, vence dia ${cartao.diaVencimento}</div>
           </div>
           <span class="chip-cc"></span>
         </div>
         <div class="cc-rotulo">Limite disponível</div>
         <div class="cc-valor sensivel">${dinheiroHTML(resumo.limiteDisponivel)}</div>
-        <div class="cc-barra"><div class="fill" style="width:${pct}%; ${pct > 85 ? 'background:#FF6B81' : ''}"></div></div>
+        <div class="cc-barra"><div class="fill" style="width:${pct}%; ${pct > 85 ? 'background:#FF8272' : ''}"></div></div>
         <div class="cc-rodape"><span>Usado ${dinheiroHTML(resumo.limiteUtilizado)}</span><span>Limite ${dinheiroHTML(cartao.limite)}</span></div>
       </div>
       <div class="linha-botoes mt-12">
@@ -149,7 +149,7 @@ Views['cartao-detalhe'] = {
               <span class="badge ${f.status}" style="margin-top:4px;">${{ fechada: 'Fechada', aberta: 'Aberta', futura: 'Futura' }[f.status]}</span>
             </div>
           </div>
-        `).join('') : vazioMini('✨', 'Nenhuma fatura em aberto.')}
+        `).join('') : vazioMini('ok', 'Nenhuma fatura em aberto.')}
       </div>
 
       <div class="secao-topo">Fatura de ${Store.rotuloCompetencia(competencia)}
@@ -158,7 +158,7 @@ Views['cartao-detalhe'] = {
       <div class="card">
         <div class="resultado-linha mb-8">
           <div>
-            <div class="texto-fraco">Total da fatura · vence ${formatDateBR(Store.vencimentoDaCompetencia(competencia, cartao.diaVencimento, cartao.diaFechamento))}</div>
+            <div class="texto-fraco">Total da fatura, vence ${formatDateBR(Store.vencimentoDaCompetencia(competencia, cartao.diaVencimento, cartao.diaFechamento))}</div>
             <div class="valor-grande sensivel">${dinheiroHTML(totalFatura)}</div>
           </div>
           ${paga ? `<span class="badge pago">Paga</span>` : ''}
@@ -166,7 +166,7 @@ Views['cartao-detalhe'] = {
         ${temPagamento && falta > 0 ? `<div class="texto-suave mb-12">Já há um pagamento nesta fatura. Falta pagar <strong>${dinheiroHTML(falta)}</strong>.</div>` : ''}
         ${totalFatura > 0 && !paga ? `<button class="btn btn-primario mb-12" data-action="pagarFatura" data-comp="${competencia}">${icon('check', 18)} Marcar esta fatura como paga</button>` : ''}
         ${temPagamento ? `<button class="btn btn-outline btn-sm mb-12" data-action="desfazerPagamento" data-comp="${competencia}">Desfazer pagamento</button>` : ''}
-        ${despesasDaFatura.length ? despesasDaFatura.map(itemLancamentoHTML).join('') : vazioMini('🧾', 'Nenhuma compra nesta fatura.')}
+        ${despesasDaFatura.length ? despesasDaFatura.map(itemLancamentoHTML).join('') : vazioMini('recibo', 'Nenhuma compra nesta fatura.')}
       </div>
     `;
   },

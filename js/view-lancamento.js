@@ -22,6 +22,7 @@ Views.lancar = {
     const tipo = (transacao && transacao.tipo) || params.tipo || 'despesa';
     this.tipoAtual = tipo;
 
+    const contaPadraoId = await Store.contaPadraoId();
     const [categorias, contas, cartoes] = await Promise.all([
       Store.listCategorias(tipoCategoriaPara(tipo)),
       Store.listContas(),
@@ -102,7 +103,7 @@ Views.lancar = {
             </div>
             ${!editando ? `<div class="texto-fraco" style="margin:-6px 0 12px;">No parcelado, informe o valor <strong>total</strong> da compra — o app divide nas parcelas.</div>` : ''}
             ` : `
-            <div class="kpi-mini mb-12" style="display:flex; align-items:center; gap:10px;">
+            <div class="aviso-linha mb-12">
               <span class="icone-tipo ouro">${icon('cartao', 18)}</span>
               <div style="flex:1;"><div style="font-weight:600; font-size:14px;">Nenhum cartão cadastrado</div><div class="texto-fraco">Cadastre um cartão para lançar no crédito.</div></div>
               <button type="button" class="btn btn-secundario btn-sm" data-action="irCartoes">Cadastrar</button>
@@ -112,7 +113,7 @@ Views.lancar = {
           <div class="campo" id="campo-conta" style="display:${ehCredito ? 'none' : 'block'}">
             <label>${tipo === 'transferencia' ? 'Sai da conta' : tipo === 'receita' ? 'Entrou na conta' : 'Sai da conta'}</label>
             <select name="contaId" required>
-              ${contas.map((c) => `<option value="${c.id}" ${transacao && transacao.contaId === c.id ? 'selected' : ''}>${escapeHTML(c.nome)}</option>`).join('')}
+              ${contas.map((c) => `<option value="${c.id}" ${((transacao && transacao.contaId) || contaPadraoId) === c.id ? 'selected' : ''}>${escapeHTML(c.nome)}</option>`).join('')}
             </select>
           </div>
 
@@ -120,7 +121,7 @@ Views.lancar = {
           <div class="campo">
             <label>Vai para a conta</label>
             <select name="contaDestinoId" required>
-              ${contas.map((c, i) => `<option value="${c.id}" ${(transacao ? transacao.contaDestinoId === c.id : i === 1) ? 'selected' : ''}>${escapeHTML(c.nome)}</option>`).join('')}
+              ${contas.map((c) => `<option value="${c.id}" ${(transacao ? transacao.contaDestinoId === c.id : c.id === (contas.find((x) => x.id !== contaPadraoId) || {}).id) ? 'selected' : ''}>${escapeHTML(c.nome)}</option>`).join('')}
             </select>
             ${contas.length < 2 ? `<div class="ajuda">Você precisa de pelo menos 2 contas para transferir. <a class="link-suave" href="#/contas">Cadastrar conta</a></div>` : ''}
           </div>` : ''}
