@@ -10,7 +10,7 @@
 // (ex.: 'v1' -> 'v2') para forçar o Android a baixar os arquivos novos.
 // ---------------------------------------------------------------------------
 
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CACHE_NAME = `minhas-financas-${CACHE_VERSION}`;
 
 const ARQUIVOS_PARA_CACHE = [
@@ -38,6 +38,7 @@ const ARQUIVOS_PARA_CACHE = [
   './js/view-calendario.js',
   './js/view-config.js',
   './js/view-mais.js',
+  './js/cadastro.js',
   './js/app.js',
   './icons/icon-192.png',
   './icons/icon-512.png',

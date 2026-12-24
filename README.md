@@ -149,6 +149,28 @@ são completamente independentes do código do app.
 
 ---
 
+## Novidades da V3.1
+
+- **Cadastro na primeira abertura:** cada pessoa informa o próprio nome e, se
+  quiser, a conta principal e o saldo de hoje. O nome fixo foi removido. Dá
+  para trocar em Configurações → Perfil. Quem já usava com o nome fixo vê a
+  tela uma vez para confirmar; nenhum lançamento é alterado.
+- Botão "Instalar na tela inicial" no Menu, quando o navegador permite.
+
+Correções:
+- Valores a partir de R$ 1.000.000,00 eram gravados errado.
+- Conta fixa vencida sumia da lista; pagar em atraso marcava o mês seguinte
+  como pago; conta semanal gerava data inválida na virada do mês.
+- Compra feita depois de pagar a fatura não era cobrada; apagar o pagamento
+  não reabria a fatura; compra parcelada no dia 31 podia pôr duas parcelas na
+  mesma fatura.
+- Lançamento com data futura entrava no saldo de hoje.
+- Gráfico de evolução do saldo ignorava investimentos e faturas pagas.
+- Importar backup com falha podia perder dados; agora é tudo ou nada. O PIN
+  não vai mais no arquivo de backup.
+- "Ocultar valores" não escondia todos os valores.
+- Toque duplo podia gravar um pagamento duas vezes.
+
 ## Novidades da V3.0
 
 Visual novo, mais sofisticado (grafite + dourado champanhe) e correções
