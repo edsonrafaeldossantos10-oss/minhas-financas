@@ -7,7 +7,7 @@ Views.contas = {
     return `
       <div class="card card-destaque mb-12">
         <div class="texto-fraco">Saldo somado das contas</div>
-        <div class="valor-grande sensivel ${total >= 0 ? '' : 'negativo-txt'}" style="font-size:26px; font-weight:750; letter-spacing:-0.03em;">${formatBRL(total)}</div>
+        <div class="valor-grande sensivel ${total >= 0 ? '' : 'negativo-txt'}">${dinheiroHTML(total)}</div>
       </div>
       <div class="card">
         ${contas.map((c) => `
@@ -15,9 +15,9 @@ Views.contas = {
             <span class="icone-tipo neutro">${icon(c.nome.toLowerCase().includes('dinheiro') || c.nome.toLowerCase().includes('carteira') ? 'carteira' : 'banco', 19)}</span>
             <div class="info">
               <div class="desc">${escapeHTML(c.nome)}</div>
-              <div class="meta">Saldo inicial ${formatBRL(c.saldoInicial)}</div>
+              <div class="meta">Saldo inicial ${dinheiroHTML(c.saldoInicial)}</div>
             </div>
-            <span class="valor sensivel ${c.saldoAtual >= 0 ? '' : 'negativo-txt'}">${formatBRL(c.saldoAtual)}</span>
+            <span class="valor sensivel ${c.saldoAtual >= 0 ? '' : 'negativo-txt'}">${dinheiroHTML(c.saldoAtual)}</span>
           </div>
         `).join('')}
       </div>

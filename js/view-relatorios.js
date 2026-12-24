@@ -32,8 +32,8 @@ Views.relatorios = {
     const transacoes = await Store.listTransacoes({ inicio, fim });
     const receitas = transacoes.filter((t) => t.tipo === 'receita').reduce((s, t) => s + t.valor, 0);
     const despesas = transacoes.filter(ehDespesaReal).reduce((s, t) => s + t.valor, 0);
-    const corReceita = corTema('--cor-receita', '#3DD598');
-    const corDespesa = corTema('--cor-despesa', '#FF6B81');
+    const corReceita = corTema('--cor-receita', '#0B7A4B');
+    const corDespesa = corTema('--cor-despesa', '#C9301F');
 
     const porCategoria = {};
     transacoes.filter(ehDespesaReal).forEach((t) => {
@@ -61,40 +61,40 @@ Views.relatorios = {
     container.innerHTML = `
       <div class="section-title">Receitas x Despesas</div>
       <div class="card">
-        <canvas id="chart-receitas-despesas" height="150" style="width:100%; height:150px;"></canvas>
+        <canvas class="sensivel" id="chart-receitas-despesas" height="150" style="width:100%; height:150px;"></canvas>
         <div class="grid-2 mt-12">
-          <div class="kpi-mini receita"><div class="rotulo">Receitas</div><div class="valor">${formatBRL(receitas)}</div></div>
-          <div class="kpi-mini despesa"><div class="rotulo">Despesas</div><div class="valor">${formatBRL(despesas)}</div></div>
+          <div class="kpi-mini receita"><div class="rotulo">Receitas</div><div class="valor">${dinheiroHTML(receitas)}</div></div>
+          <div class="kpi-mini despesa"><div class="rotulo">Despesas</div><div class="valor">${dinheiroHTML(despesas)}</div></div>
         </div>
       </div>
 
       <div class="section-title">Despesas por categoria</div>
       <div class="card">
         ${categoriasOrdenadas.length ? `
-        <canvas id="chart-categorias" height="180" style="width:100%; height:180px;"></canvas>
+        <canvas class="sensivel" id="chart-categorias" height="180" style="width:100%; height:180px;"></canvas>
         <div class="mt-12">
           ${categoriasOrdenadas.map(([cat, valor], i) => `
             <div class="lista-item">
-              <span style="width:12px; height:12px; border-radius:4px; background:${paleta[i % paleta.length]}; flex-shrink:0;"></span>
+              <span class="amostra" style="background:${paleta[i % paleta.length]}"></span>
               <div class="info"><div class="desc">${escapeHTML(cat)}</div></div>
-              <span class="valor despesa">${formatBRL(valor)}</span>
+              <span class="valor despesa">${dinheiroHTML(valor)}</span>
             </div>`).join('')}
-        </div>` : vazioMini('📊', 'Sem despesas neste período.')}
+        </div>` : vazioMini('barras', 'Sem despesas neste período.')}
       </div>
 
       <div class="section-title">Gastos por cartão</div>
       <div class="card">
-        ${Object.keys(porCartao).length ? `<canvas id="chart-cartoes" height="150" style="width:100%; height:150px;"></canvas>` : vazioMini('💳', 'Nenhum gasto no cartão neste período.')}
+        ${Object.keys(porCartao).length ? `<canvas class="sensivel" id="chart-cartoes" height="150" style="width:100%; height:150px;"></canvas>` : vazioMini('cartao', 'Nenhum gasto no cartão neste período.')}
       </div>
 
       <div class="section-title">Evolução do saldo (6 meses)</div>
       <div class="card">
-        <canvas id="chart-evolucao" height="150" style="width:100%; height:150px;"></canvas>
+        <canvas class="sensivel" id="chart-evolucao" height="150" style="width:100%; height:150px;"></canvas>
       </div>
 
       <div class="section-title">Gastos mensais (6 meses)</div>
       <div class="card">
-        <canvas id="chart-gastos-mensais" height="150" style="width:100%; height:150px;"></canvas>
+        <canvas class="sensivel" id="chart-gastos-mensais" height="150" style="width:100%; height:150px;"></canvas>
       </div>
 
       <div class="section-title">Maiores categorias de despesa</div>
@@ -102,36 +102,36 @@ Views.relatorios = {
         ${categoriasOrdenadas.slice(0, 5).map(([cat, valor], i) => `
           <div class="lista-item">
             <span class="icone-tipo neutro">${iconeCategoria(cat)}</span>
-            <div class="info"><div class="desc">${i + 1}º · ${escapeHTML(cat)}</div></div>
-            <span class="valor despesa">${formatBRL(valor)}</span>
-          </div>`).join('') || vazioMini('🏆', 'Sem dados suficientes ainda.')}
+            <div class="info"><div class="desc">${i + 1}º ${escapeHTML(cat)}</div></div>
+            <span class="valor despesa">${dinheiroHTML(valor)}</span>
+          </div>`).join('') || vazioMini('barras', 'Sem dados suficientes ainda.')}
       </div>
 
       <div class="section-title">Maiores despesas do período</div>
       <div class="card">
         ${maioresDespesas.length ? maioresDespesas.map((t, i) => `
           <div class="lista-item">
-            <span class="icone-tipo neutro" style="font-weight:700; font-size:13px;">${i + 1}º</span>
-            <div class="info"><div class="desc">${escapeHTML(t.descricao)}</div><div class="meta">${formatDateBR(t.data)}${t.categoria ? ' · ' + escapeHTML(t.categoria) : ''}</div></div>
-            <span class="valor despesa">${formatBRL(t.valor)}</span>
-          </div>`).join('') : vazioMini('🏆', 'Sem despesas neste período.')}
+            <span class="posicao">${i + 1}</span>
+            <div class="info"><div class="desc">${escapeHTML(t.descricao)}</div><div class="meta">${formatDateBR(t.data)}${t.categoria ? ', ' + escapeHTML(t.categoria) : ''}</div></div>
+            <span class="valor despesa">${dinheiroHTML(t.valor)}</span>
+          </div>`).join('') : vazioMini('barras', 'Sem despesas neste período.')}
       </div>
 
       <div class="section-title">Comparação mensal</div>
       <div class="card">
         <div class="texto-suave mb-8">Mês atual comparado ao anterior, independente do período filtrado acima.</div>
         <div class="grid-2 mb-8">
-          <div class="kpi-mini receita"><div class="rotulo">Receitas este mês</div><div class="valor">${formatBRL(comparativo.atual.receitas)}</div></div>
-          <div class="kpi-mini"><div class="rotulo">Receitas mês anterior</div><div class="valor">${formatBRL(comparativo.anterior.receitas)}</div></div>
+          <div class="kpi-mini receita"><div class="rotulo">Receitas este mês</div><div class="valor">${dinheiroHTML(comparativo.atual.receitas)}</div></div>
+          <div class="kpi-mini"><div class="rotulo">Receitas mês anterior</div><div class="valor">${dinheiroHTML(comparativo.anterior.receitas)}</div></div>
         </div>
         <div class="grid-2 mb-8">
-          <div class="kpi-mini despesa"><div class="rotulo">Despesas este mês</div><div class="valor">${formatBRL(comparativo.atual.despesas)}</div></div>
-          <div class="kpi-mini"><div class="rotulo">Despesas mês anterior</div><div class="valor">${formatBRL(comparativo.anterior.despesas)}</div></div>
+          <div class="kpi-mini despesa"><div class="rotulo">Despesas este mês</div><div class="valor">${dinheiroHTML(comparativo.atual.despesas)}</div></div>
+          <div class="kpi-mini"><div class="rotulo">Despesas mês anterior</div><div class="valor">${dinheiroHTML(comparativo.anterior.despesas)}</div></div>
         </div>
         ${comparativo.anterior.despesas > 0 ? `
         <div class="comparativo-box ${comparativo.deltaDespesasPct <= 0 ? 'positivo' : 'negativo'}">
           <span class="selo">${icon(comparativo.deltaDespesasPct <= 0 ? 'receita' : 'despesa', 18)}</span>
-          <span class="texto">Você gastou <strong>${Math.abs(comparativo.deltaDespesasPct).toFixed(1)}% ${comparativo.deltaDespesasPct <= 0 ? 'menos' : 'mais'}</strong> que no mês passado.</span>
+          <span class="texto">Você gastou <strong>${Math.abs(comparativo.deltaDespesasPct).toFixed(1).replace('.', ',')}% ${comparativo.deltaDespesasPct <= 0 ? 'menos' : 'mais'}</strong> que no mês passado.</span>
         </div>` : ''}
       </div>
     `;
@@ -156,22 +156,22 @@ Views.relatorios = {
 
   async ultimosMeses(n) {
     const { year, month } = currentYearMonth();
-    const resultado = [];
-    let saldoAcumulado = await Store.saldoTotal();
-    const parciais = [];
-    for (let i = 0; i < n; i++) {
+    const hoje = todayISODate();
+    const meses = [];
+    for (let i = n - 1; i >= 0; i--) {
       const d = new Date(year, month - i, 1);
-      const r = await Store.resumoMes(d.getFullYear(), d.getMonth());
-      parciais.unshift({ label: d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''), receitas: r.receitas, despesas: r.despesas, resultado: r.resultado });
+      const [y, m] = [d.getFullYear(), d.getMonth()];
+      const r = await Store.resumoMes(y, m);
+      const fim = isoDateForYearMonthDay(y, m, daysInMonth(y, m));
+      meses.push({
+        label: d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''),
+        despesas: r.despesas,
+        // V3.1 (correção): saldo real no fim de cada mês, com investimentos e
+        // pagamentos de fatura (antes era uma aproximação que os ignorava).
+        saldoAcumulado: await Store.saldoTotal(fim < hoje ? fim : hoje),
+      });
     }
-    // aproxima evolução: parte do saldo atual e desfaz os resultados dos meses mais recentes para trás
-    let saldo = saldoAcumulado;
-    const comSaldo = [];
-    for (let i = parciais.length - 1; i >= 0; i--) {
-      comSaldo.unshift({ ...parciais[i], saldoAcumulado: saldo });
-      saldo -= parciais[i].resultado;
-    }
-    return comSaldo;
+    return meses;
   },
 
   intervaloAtual() {
@@ -205,10 +205,11 @@ Views.relatorios = {
       App.refresh();
     },
     aplicarPersonalizado() {
-      Views.relatorios.personalizado = {
-        inicio: document.getElementById('rel-inicio').value,
-        fim: document.getElementById('rel-fim').value,
-      };
+      const inicio = document.getElementById('rel-inicio').value;
+      const fim = document.getElementById('rel-fim').value;
+      if (!inicio || !fim) { App.toast('Informe as duas datas.'); return; }
+      if (inicio > fim) { App.toast('A data inicial deve vir antes da final.'); return; }
+      Views.relatorios.personalizado = { inicio, fim };
       Views.relatorios.desenharConteudo();
     },
   },

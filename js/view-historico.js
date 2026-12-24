@@ -35,14 +35,14 @@ Views.historico = {
       tipo: this.filtro.tipo || undefined,
       busca: this.filtro.busca || undefined,
     });
-    if (transacoes.length === 0) return `<div class="card mt-12">${vazioMini('🔎', 'Nenhum lançamento encontrado com esses filtros.')}</div>`;
+    if (transacoes.length === 0) return `<div class="card mt-12">${vazioMini('busca', 'Nenhum lançamento encontrado com esses filtros.')}</div>`;
     const entradas = transacoes.filter((t) => t.tipo === 'receita').reduce((s, t) => s + t.valor, 0);
     const saidas = transacoes.filter(ehDespesaReal).reduce((s, t) => s + t.valor, 0);
     const grupos = agruparPorData(transacoes);
     return `
       <div class="grid-2 mt-12">
-        <div class="kpi-mini receita"><div class="rotulo">Entradas</div><div class="valor sensivel">${formatBRL(entradas)}</div></div>
-        <div class="kpi-mini despesa"><div class="rotulo">Saídas</div><div class="valor sensivel">${formatBRL(saidas)}</div></div>
+        <div class="kpi-mini receita"><div class="rotulo">Entradas</div><div class="valor sensivel">${dinheiroHTML(entradas)}</div></div>
+        <div class="kpi-mini despesa"><div class="rotulo">Saídas</div><div class="valor sensivel">${dinheiroHTML(saidas)}</div></div>
       </div>
       ${Object.entries(grupos).map(([data, itens]) => `
         <div class="section-title">${rotuloDia(data)}</div>

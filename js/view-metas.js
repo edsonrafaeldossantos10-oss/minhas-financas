@@ -5,28 +5,28 @@ Views.metas = {
     const metas = await Store.listMetas();
     return `
       ${metas.length ? metas.map((m) => {
-        const pct = Math.min(100, Math.round((m.valorAtual / (m.valorMeta || 1)) * 100));
+        const pct = Math.min(100, Math.floor((m.valorAtual / (m.valorMeta || 1)) * 100 + 1e-9));
         const falta = Math.max(0, (m.valorMeta || 0) - (m.valorAtual || 0));
         let porMes = '';
         if (m.prazo && falta > 0) {
           const hoje = new Date();
           const [py, pm] = m.prazo.split('-').map(Number);
           const meses = (py - hoje.getFullYear()) * 12 + (pm - 1 - hoje.getMonth()) + 1;
-          if (meses > 0) porMes = `Guardando <strong>${formatBRL(falta / meses)}</strong> por mês você chega lá.`;
+          if (meses > 0) porMes = `Guardando <strong>${dinheiroHTML(falta / meses)}</strong> por mês você chega lá.`;
           else porMes = 'O prazo desta meta já passou.';
         }
         return `
         <div class="card">
-          <div class="lista-item" style="padding:0; border:none;">
+          <div class="lista-item solto">
             <span class="icone-tipo ouro">${icon('meta', 19)}</span>
             <div class="info">
               <div class="desc">${escapeHTML(m.nome)}</div>
               <div class="meta">${m.prazo ? `Até ${formatDateBR(m.prazo)}` : 'Sem prazo definido'}</div>
             </div>
-            <span class="badge ${pct >= 100 ? 'pago' : 'futuro'}">${pct >= 100 ? 'Concluída 🎉' : pct + '%'}</span>
+            <span class="badge ${pct >= 100 ? 'pago' : 'futuro'}">${pct >= 100 ? 'Concluída' : pct + '%'}</span>
           </div>
           <div class="resultado-linha mt-12">
-            <div><span class="sensivel" style="font-weight:750; font-size:20px; letter-spacing:-0.02em;">${formatBRL(m.valorAtual)}</span> <span class="texto-fraco">de ${formatBRL(m.valorMeta)}</span></div>
+            <div><span class="valor-medio">${dinheiroHTML(m.valorAtual)}</span> <span class="texto-fraco">de ${dinheiroHTML(m.valorMeta)}</span></div>
           </div>
           <div class="progress-bar mt-8"><div class="fill" style="width:${pct}%"></div></div>
           ${porMes ? `<div class="texto-suave mt-8">${porMes}</div>` : ''}
@@ -36,7 +36,7 @@ Views.metas = {
             <button class="btn btn-outline btn-sm" data-action="editar" data-id="${m.id}" aria-label="Editar">${icon('editar', 16)}</button>
           </div>
         </div>`;
-      }).join('') : `<div class="card">${vazioMini('🎯', 'Nenhuma meta ainda.<br>Que tal começar pela reserva de emergência ou aquela viagem dos sonhos?')}</div>`}
+      }).join('') : `<div class="card">${vazioMini('meta', 'Nenhuma meta ainda.<br>Que tal começar pela reserva de emergência ou aquela viagem dos sonhos?')}</div>`}
       <button class="btn btn-secundario mt-16" data-action="nova">${icon('mais', 18)} Nova meta</button>
     `;
   },
@@ -65,6 +65,8 @@ Views.metas = {
     window.__modalHandlers.confirmarAjusteMeta = async () => {
       const valor = parseValorInput(document.getElementById('valor-ajuste-meta').value);
       if (!valor || valor <= 0) { App.toast('Informe um valor válido.'); return; }
+      const meta = await DB.get('metas', metaId);
+      if (sinal < 0 && valor > (Number(meta.valorAtual) || 0)) { App.toast('Esse valor é maior do que o guardado na meta.'); return; }
       await Store.ajustarMeta(metaId, valor * sinal, sinal > 0 ? 'Depósito' : 'Retirada');
       App.closeModal('ajuste-meta-modal');
       App.toast('Meta atualizada!');

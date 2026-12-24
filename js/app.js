@@ -14,8 +14,6 @@ const NAV_ITEMS = [
   { view: 'mais', icone: 'menu', label: 'Menu' },
 ];
 
-const NOME_PADRAO = 'Natállia';
-
 // Telas "de topo" (sem botão voltar no cabeçalho).
 const VIEWS_RAIZ = ['dashboard', 'relatorios', 'cartoes', 'mais'];
 
@@ -23,37 +21,42 @@ const App = {
   current: { view: 'dashboard', params: {} },
 
   async init() {
+    try {
+      await this.iniciar();
+    } catch (err) {
+      // Ex.: navegador com armazenamento bloqueado. Antes a tela ficava em branco.
+      console.error('Falha ao iniciar', err);
+      document.body.innerHTML = `<div class="falha-inicio"><h1>Não foi possível abrir o app</h1>
+        <p class="texto-suave">O navegador bloqueou o armazenamento de dados. Saia da aba anônima, abra o link no Chrome ou no Safari e tente de novo.</p>
+        <button class="btn btn-primario mt-16" onclick="location.reload()">Tentar de novo</button></div>`;
+    }
+  },
+
+  async iniciar() {
     await openDB();
-    const zerou = await DB.resetUnicoSeNecessario();
-    if (zerou) Theme.aplicar('escuro');
+    if (await DB.resetUnicoSeNecessario()) Theme.aplicar('claro');
     await seedIfNeeded();
-    await this.aplicarNomePadrao();
     this.aplicarOcultarValores();
     this.renderShell();
 
     const pinAtivo = await Pin.estaAtivo();
     if (pinAtivo) {
-      Pin.mostrarTela(() => this.boot());
+      Pin.mostrarTela(() => this.entrar());
     } else {
-      await this.boot();
+      await this.entrar();
     }
   },
 
-  // Nome já vem preenchido (app pessoal). Aplicado uma vez só: se a pessoa
-  // mudar o nome em Configurações, a mudança é respeitada.
-  async aplicarNomePadrao() {
-    const ja = await DB.get('configuracoes', 'nome_padrao_aplicado');
-    if (ja) return;
-    const atual = await DB.get('configuracoes', 'nome_usuario');
-    if (!atual || !atual.valor) await DB.put('configuracoes', { chave: 'nome_usuario', valor: NOME_PADRAO });
-    await DB.put('configuracoes', { chave: 'nome_padrao_aplicado', valor: true });
+  // Depois do PIN: cadastro (se ainda não foi feito) e então o app.
+  async entrar() {
+    if (await Cadastro.necessario()) await Cadastro.mostrarTela(() => this.boot());
+    else await this.boot();
   },
 
   async boot() {
     window.addEventListener('hashchange', () => this.routeFromHash());
     this.routeFromHash();
     this.registrarServiceWorker();
-    this.configurarInstalacao();
   },
 
   renderShell() {
@@ -116,6 +119,7 @@ const App = {
   navigate(view, params = {}, { pushHash = true } = {}) {
     if (!Views[view]) view = 'dashboard';
     this.fecharModaisAbertos();
+    if (view !== 'falar') Views.falar.pararVoz(); // nunca deixa o microfone ligado
     this.current = { view, params };
     if (pushHash) {
       const qs = new URLSearchParams(params).toString();
@@ -142,14 +146,12 @@ const App = {
     const titulo = typeof def.titulo === 'function' ? def.titulo(params) : def.titulo;
     document.getElementById('header-titulo').textContent = titulo || 'Minhas Finanças';
     document.getElementById('app-header').classList.toggle('com-voltar', !VIEWS_RAIZ.includes(view));
+    document.getElementById('app-header').classList.toggle('no-inicio', view === 'dashboard');
     const html = await def.render(params);
     // se a pessoa navegou para outra tela enquanto esta carregava, descarta
     if (this.current.view !== view || this.current.params !== params) return;
     const viewEl = document.getElementById('view');
     viewEl.innerHTML = html;
-    viewEl.style.animation = 'none';
-    void viewEl.offsetWidth; // reinicia a animação de entrada
-    viewEl.style.animation = '';
     if (def.onMount) await def.onMount(params);
 
     document.querySelectorAll('#bottom-nav [data-nav]').forEach((btn) => {
@@ -221,21 +223,25 @@ const App = {
     overlay.className = `overlay ${centered ? 'centralizado' : ''}`;
     overlay.id = id;
     overlay.innerHTML = `<div class="folha" role="dialog" aria-modal="true">${innerHTML}</div>`;
+    // Um toque duplo no botão não pode gravar duas vezes (ex.: pagamento).
+    let ocupado = false;
+    const executar = async (nome, el, e) => {
+      const handler = window.__modalHandlers && window.__modalHandlers[nome];
+      if (!handler || ocupado) return;
+      ocupado = true;
+      try { await handler(el, e); } finally { ocupado = false; }
+    };
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) { this.closeModal(id); return; }
       if (e.target.closest('[data-close-modal]')) { this.closeModal(id); return; }
       const el = e.target.closest('[data-modal-action]');
-      if (el) {
-        const handler = window.__modalHandlers && window.__modalHandlers[el.dataset.modalAction];
-        if (handler) handler(el, e);
-      }
+      if (el) executar(el.dataset.modalAction, el, e);
     });
     overlay.addEventListener('submit', (e) => {
       const form = e.target.closest('[data-modal-form]');
       if (form) {
         e.preventDefault();
-        const handler = window.__modalHandlers && window.__modalHandlers[form.dataset.modalForm];
-        if (handler) handler(form, e);
+        executar(form.dataset.modalForm, form, e);
       }
     });
     document.body.appendChild(overlay);
@@ -262,7 +268,7 @@ const App = {
       window.__modalHandlers.__confirmar_ok = () => { this.closeModal('confirm-modal'); resolve(true); };
       window.__modalHandlers.__confirmar_no = () => { this.closeModal('confirm-modal'); resolve(false); };
       const overlay = this.showModal(`
-        <h2 style="margin-bottom:8px; font-size:19px; letter-spacing:-0.02em;">${escapeHTML(titulo)}</h2>
+        <h2>${escapeHTML(titulo)}</h2>
         <p class="texto-suave" style="margin-bottom:20px;">${escapeHTML(mensagem)}</p>
         <div style="display:flex; gap:10px;">
           <button class="btn btn-outline" data-modal-action="__confirmar_no">${escapeHTML(textoCancelar)}</button>
@@ -275,18 +281,18 @@ const App = {
   },
 
   // Pede um texto (substitui o prompt() nativo, que fica feio no celular).
-  pedirTexto(titulo, { placeholder = '', textoBotao = 'Salvar' } = {}) {
+  pedirTexto(titulo, { placeholder = '', textoBotao = 'Salvar', valor = '' } = {}) {
     return new Promise((resolve) => {
       window.__modalHandlers = window.__modalHandlers || {};
       window.__modalHandlers.__texto_ok = (form) => {
-        const valor = form.querySelector('input').value;
+        const digitado = form.querySelector('input').value;
         this.closeModal('texto-modal');
-        resolve(valor);
+        resolve(digitado);
       };
       const overlay = this.showModal(`
         <form data-modal-form="__texto_ok">
           <div class="folha-topo"><h2>${escapeHTML(titulo)}</h2><button type="button" class="fechar" data-close-modal>${icon('fechar', 16)}</button></div>
-          <div class="campo"><input type="text" placeholder="${escapeHTML(placeholder)}" autocomplete="off" required></div>
+          <div class="campo"><input type="text" maxlength="40" aria-label="${escapeHTML(titulo)}" placeholder="${escapeHTML(placeholder)}" value="${escapeHTML(valor)}" autocomplete="off" required></div>
           <button type="submit" class="btn btn-primario">${escapeHTML(textoBotao)}</button>
         </form>
       `, { centered: true, id: 'texto-modal' });
@@ -309,6 +315,7 @@ const App = {
         <h2>Novo lançamento</h2>
         <button class="fechar" data-close-modal aria-label="Fechar">${icon('fechar', 16)}</button>
       </div>
+      ${opcao('__ir_falar', 'ouro', 'microfone', 'Falar ou escrever', 'Diga tudo de uma vez e só confirme')}
       ${opcao('__ir_despesa', 'despesa', 'despesa', 'Despesa', 'Dinheiro que saiu (débito, Pix, dinheiro)')}
       ${opcao('__ir_cartao', 'ouro', 'cartao', 'Compra no cartão', 'No crédito, à vista ou parcelado')}
       ${opcao('__ir_receita', 'receita', 'receita', 'Receita', 'Dinheiro que entrou')}
@@ -323,6 +330,10 @@ const App = {
         this.navigate('lancar', { tipo });
       };
     });
+    window.__modalHandlers.__ir_falar = () => {
+      this.closeModal('seletor-modal');
+      this.navigate('falar');
+    };
     window.__modalHandlers.__ir_cartao = () => {
       this.closeModal('seletor-modal');
       this.navigate('lancar', { tipo: 'despesa', formaPagamento: 'credito' });
@@ -387,7 +398,17 @@ const App = {
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       this.deferredInstallPrompt = e;
+      if (this.current.view === 'mais' && document.getElementById('view')) this.refresh();
     });
+    window.addEventListener('appinstalled', () => { this.deferredInstallPrompt = null; });
+  },
+  async instalar() {
+    const pedido = this.deferredInstallPrompt;
+    if (!pedido) return;
+    this.deferredInstallPrompt = null; // o navegador só aceita usar uma vez
+    pedido.prompt();
+    await pedido.userChoice;
+    this.refresh();
   },
 };
 
@@ -402,4 +423,6 @@ function mascararMoeda(el) {
   el.value = (negativo ? '-' : '') + texto;
 }
 
+// Registrado já no carregamento: o navegador pode avisar antes do cadastro.
+App.configurarInstalacao();
 document.addEventListener('DOMContentLoaded', () => App.init());

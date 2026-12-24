@@ -59,17 +59,17 @@ Views.calendario = {
             </div>`;
           }).join('')}
         </div>
-        <div class="linha-botoes mt-12 texto-fraco" style="gap:14px;">
-          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cor-alerta)"></span> Conta fixa</span>
-          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cor-ouro)"></span> Fatura</span>
-          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cor-despesa)"></span> Despesa</span>
-          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cor-receita)"></span> Receita</span>
+        <div class="legenda mt-12">
+          <span><i style="background:var(--cor-alerta)"></i>Conta fixa</span>
+          <span><i style="background:var(--cor-ouro)"></i>Fatura</span>
+          <span><i style="background:var(--cor-despesa)"></i>Despesa</span>
+          <span><i style="background:var(--cor-receita)"></i>Receita</span>
         </div>
       </div>
 
       <div class="section-title">${rotuloDia(this.selecionado)}</div>
       <div class="card">
-        ${eventosSel.length ? eventosSel.map((e) => eventoHTML(e)).join('') : vazioMini('📭', 'Nada marcado neste dia.')}
+        ${eventosSel.length ? eventosSel.map((e) => eventoHTML(e)).join('') : vazioMini('calendario', 'Nada marcado neste dia.')}
       </div>
     `;
   },
@@ -103,13 +103,13 @@ function eventoHTML(e) {
   if (e.origem === 'recorrente') {
     return `<div class="lista-item" data-action="abrirRecorrentes">
       <span class="icone-tipo despesa">${icon('repetir', 18)}</span>
-      <div class="info"><div class="desc">${escapeHTML(e.item.descricao)}</div><div class="meta">Conta fixa · ${formatBRL(e.item.valor)}</div></div>
+      <div class="info"><div class="desc">${escapeHTML(e.item.descricao)}</div><div class="meta">Conta fixa, ${dinheiroHTML(e.item.valor)}</div></div>
       <span class="badge ${e.item.status}">${rotuloStatus(e.item.status)}</span>
     </div>`;
   }
   return `<div class="lista-item" data-action="abrirCartoes">
     <span class="icone-tipo ouro">${icon('cartao', 18)}</span>
     <div class="info"><div class="desc">Fatura ${escapeHTML(e.item.cartao)}</div><div class="meta">Vencimento da fatura</div></div>
-    <span class="valor despesa sensivel">${formatBRL(e.item.valor)}</span>
+    <span class="valor despesa sensivel">${dinheiroHTML(e.item.valor)}</span>
   </div>`;
 }

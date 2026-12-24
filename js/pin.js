@@ -58,13 +58,12 @@ const Pin = {
     overlay.className = 'pin-tela';
     overlay.id = 'pin-overlay';
     overlay.innerHTML = `
-      <div class="logo">${icon('cadeado', 28)}</div>
       <div class="texto-centro">
         <div class="titulo-pin">${nome ? `Olá, ${escapeHTML(nome)}` : 'Minhas Finanças'}</div>
-        <div style="font-size:13.5px; color:rgba(244,244,245,0.6); margin-top:4px;">Digite seu PIN para entrar</div>
+        <div class="sub-pin">Digite seu PIN para entrar</div>
       </div>
       <div class="pin-dots" id="pin-dots"></div>
-      <div id="pin-erro" style="font-size:12.5px; color:#FF8A9B; min-height:16px;"></div>
+      <div id="pin-erro"></div>
       <div class="pin-teclado">
         ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-pin-num="${n}">${n}</button>`).join('')}
         <div></div>

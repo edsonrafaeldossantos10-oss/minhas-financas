@@ -152,6 +152,8 @@ const DB = {
     for (const storeName of Object.keys(STORES)) {
       data[storeName] = await this.getAll(storeName);
     }
+    // O PIN não sai no arquivo: o backup costuma ir por WhatsApp ou e-mail.
+    data.configuracoes = data.configuracoes.filter((c) => !String(c.chave).startsWith('pin_'));
     return {
       appId: 'minhas-financas',
       exportVersion: 1,
@@ -175,12 +177,32 @@ const DB = {
     if (!payload || payload.appId !== 'minhas-financas' || !payload.dados) {
       throw new Error('Arquivo de backup inválido.');
     }
-    for (const storeName of Object.keys(STORES)) {
+    const configPin = (c) => String(c.chave || '').startsWith('pin_');
+    const pinDoAparelho = (await this.getAll('configuracoes')).filter(configPin);
+    const dados = {};
+    for (const [storeName, chave] of Object.entries(STORES)) {
       const items = payload.dados[storeName];
-      if (!Array.isArray(items)) continue;
-      await this.clear(storeName);
-      if (items.length) await this.bulkPut(storeName, items);
+      if (items !== undefined && !Array.isArray(items)) throw new Error('Arquivo de backup inválido.');
+      dados[storeName] = items || [];
+      if (dados[storeName].some((i) => !i || !i[chave])) throw new Error('Arquivo de backup inválido.');
     }
+    if (!dados.contas.length || !dados.categorias.length) throw new Error('Arquivo de backup incompleto.');
+    // O PIN é do aparelho, não do backup: mantém o atual.
+    dados.configuracoes = dados.configuracoes.filter((c) => !configPin(c)).concat(pinDoAparelho);
+
+    // V3.1 (correção): tudo numa transação só. Se algo falhar no meio, o banco
+    // desfaz e os dados atuais continuam como estavam.
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const t = db.transaction(Object.keys(STORES), 'readwrite');
+      t.oncomplete = () => resolve();
+      t.onerror = t.onabort = () => reject(t.error || new Error('Falha ao gravar o backup.'));
+      for (const storeName of Object.keys(STORES)) {
+        const store = t.objectStore(storeName);
+        store.clear();
+        dados[storeName].forEach((i) => store.put(i));
+      }
+    });
     // um backup importado nunca deve ser apagado pelo reset único
     await this.marcarResetUnicoFeito();
   },
@@ -195,7 +217,7 @@ const DB = {
     const marca = await this.get('configuracoes', 'reset_unico');
     if (marca && marca.valor === RESET_UNICO_ID) return false;
     await this.wipeAll();
-    try { localStorage.removeItem('mf_tema'); } catch (e) {}
+    try { localStorage.removeItem('mf_tema_v4'); } catch (e) {}
     await this.marcarResetUnicoFeito();
     return true;
   },

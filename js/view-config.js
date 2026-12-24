@@ -48,7 +48,7 @@ Views.configuracoes = {
           <button class="${this.abaCategoria === 'despesa' ? 'ativo' : ''}" data-action="abaCategoria" data-tipo="despesa">Despesas</button>
           <button class="${this.abaCategoria === 'receita' ? 'ativo' : ''}" data-action="abaCategoria" data-tipo="receita">Receitas</button>
         </div>
-        <div id="lista-categorias">${categorias.map((c) => categoriaItemHTML(c)).join('') || vazioMini('🏷️', 'Nenhuma categoria.')}</div>
+        <div id="lista-categorias">${categorias.map((c) => categoriaItemHTML(c)).join('') || vazioMini('etiqueta', 'Nenhuma categoria.')}</div>
         <button class="btn btn-secundario mt-12" data-action="novaCategoria">${icon('mais', 18)} Nova categoria</button>
       </div>
 
@@ -72,7 +72,7 @@ Views.configuracoes = {
         <button class="btn btn-perigo mt-12" data-action="apagarTudo">Apagar tudo e recomeçar</button>
       </div>
 
-      <div class="texto-fraco texto-centro mt-20">Minhas Finanças · versão ${APP_VERSION}<br>Tudo fica neste aparelho. Sem conexão com bancos ou servidores.</div>
+      <div class="texto-fraco texto-centro mt-20">Minhas Finanças, versão ${APP_VERSION}<br>Tudo fica neste aparelho. Sem conexão com bancos ou servidores.</div>
     `;
   },
 
@@ -87,7 +87,8 @@ Views.configuracoes = {
         const payload = JSON.parse(texto);
         await DB.importAll(payload);
         App.toast('Backup importado com sucesso!');
-        App.navigate('dashboard');
+        if (await Cadastro.necessario()) await Cadastro.mostrarTela(() => App.navigate('dashboard'));
+        else App.navigate('dashboard');
       } catch (err) {
         App.toast('Não foi possível importar: ' + err.message);
       }
@@ -106,9 +107,11 @@ Views.configuracoes = {
     },
 
     async mudarNome() {
-      const nome = await App.pedirTexto('Como quer ser chamada(o)?', { placeholder: 'Seu nome' });
+      const nome = await App.pedirTexto('Seu nome', { placeholder: 'Como quer aparecer no app', valor: await Store.nomeUsuario() });
       if (nome == null) return;
-      await DB.put('configuracoes', { chave: 'nome_usuario', valor: nome.trim() });
+      if (!nome.trim()) { App.toast('Informe um nome.'); return; }
+      await Store.salvarNome(nome);
+      App.toast('Nome atualizado.');
       App.refresh();
     },
 
@@ -129,7 +132,8 @@ Views.configuracoes = {
       const id = el.dataset.id;
       const categoria = await DB.get('categorias', id);
       const emUso = await Store.listTransacoes({ categoria: categoria.nome });
-      if (emUso.length > 0) {
+      const emContaFixa = (await DB.getAll('recorrentes')).some((r) => r.categoria === categoria.nome);
+      if (emUso.length > 0 || emContaFixa) {
         App.toast('Essa categoria está em uso e não pode ser excluída.');
         return;
       }
@@ -237,12 +241,12 @@ Views.configuracoes = {
   },
 };
 
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '4.1.0';
 
 function categoriaItemHTML(c) {
   return `
     <div class="lista-item">
-      <span class="icone-tipo neutro" style="width:34px;height:34px;font-size:15px;">${iconeCategoria(c.nome)}</span>
+      <span class="icone-tipo pequeno">${iconeCategoria(c.nome, 18)}</span>
       <div class="info"><div class="desc">${escapeHTML(c.nome)}</div></div>
       ${!c.padrao ? `<button class="btn btn-outline btn-sm" data-action="excluirCategoria" data-id="${c.id}" aria-label="Excluir">${icon('lixo', 16)}</button>` : `<span class="texto-fraco">padrão</span>`}
     </div>`;

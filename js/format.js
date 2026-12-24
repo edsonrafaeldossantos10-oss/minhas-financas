@@ -5,6 +5,11 @@ function formatBRL(valor) {
   return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+// Valor em reais para telas: some quando a pessoa ativa "Ocultar valores".
+function dinheiroHTML(valor) {
+  return `<span class="sensivel">${formatBRL(valor)}</span>`;
+}
+
 // Valor numérico → texto para preencher um campo de dinheiro ("1.234,50").
 function valorParaInput(valor) {
   const n = Number(valor);
@@ -22,10 +27,11 @@ function saudacaoDoHorario() {
 function parseValorInput(str) {
   if (typeof str === 'number') return str;
   if (!str) return 0;
-  const cleaned = String(str)
-    .replace(/[^\d,.-]/g, '')
-    .replace(/\.(?=\d{3}(,|$))/g, '')
-    .replace(',', '.');
+  let cleaned = String(str).replace(/[^\d,.-]/g, '');
+  // Com vírgula (ou só grupos de 3), todo ponto é separador de milhar.
+  // V3.1 (correção): "1.234.567,89" virava 1,23.
+  if (cleaned.includes(',') || /^-?\d{1,3}(\.\d{3})+$/.test(cleaned)) cleaned = cleaned.replace(/\./g, '');
+  cleaned = cleaned.replace(',', '.');
   const n = parseFloat(cleaned);
   return isNaN(n) ? 0 : n;
 }

@@ -149,6 +149,51 @@ são completamente independentes do código do app.
 
 ---
 
+## Novidades da V4.1
+
+- **Lançar falando ou escrevendo:** "Entrada de 200, Pix da mãe. Saída 50,
+  posto de gasolina" vira dois lançamentos com tipo, valor, categoria, data e
+  conta, para conferir e salvar com um toque. Entende "ontem", "dia 10", "no
+  cartão em 3 vezes", números por extenso e texto colado do WhatsApp.
+- A voz usa o reconhecimento do navegador (precisa de internet e envia o áudio
+  ao serviço dele). A interpretação (`js/interprete.js`) roda no aparelho.
+- Atalho "Lançar falando" ao segurar o ícone do app no Android.
+- A conta sugerida passa a ser a do último lançamento.
+
+## Novidades da V4.0
+
+Identidade visual nova, inspirada em cartaz concretista: cor chapada, formas
+geométricas e números grandes. Regras em `DESIGN.md`.
+
+- Azul-cobalto no lugar do preto com dourado; tema claro passa a ser o padrão
+  e o escuro continua em Configurações → Aparência.
+- Fonte Archivo e ícones Lucide dentro do app, sem emojis e sem baixar nada
+  de fora (funciona offline de verdade).
+- Ícone do app e imagem de prévia para o link no WhatsApp.
+- Nenhum dado é alterado.
+
+## Novidades da V3.1
+
+- **Cadastro na primeira abertura:** cada pessoa informa o próprio nome e, se
+  quiser, a conta principal e o saldo de hoje. O nome fixo foi removido. Dá
+  para trocar em Configurações → Perfil. Quem já usava com o nome fixo vê a
+  tela uma vez para confirmar; nenhum lançamento é alterado.
+- Botão "Instalar na tela inicial" no Menu, quando o navegador permite.
+
+Correções:
+- Valores a partir de R$ 1.000.000,00 eram gravados errado.
+- Conta fixa vencida sumia da lista; pagar em atraso marcava o mês seguinte
+  como pago; conta semanal gerava data inválida na virada do mês.
+- Compra feita depois de pagar a fatura não era cobrada; apagar o pagamento
+  não reabria a fatura; compra parcelada no dia 31 podia pôr duas parcelas na
+  mesma fatura.
+- Lançamento com data futura entrava no saldo de hoje.
+- Gráfico de evolução do saldo ignorava investimentos e faturas pagas.
+- Importar backup com falha podia perder dados; agora é tudo ou nada. O PIN
+  não vai mais no arquivo de backup.
+- "Ocultar valores" não escondia todos os valores.
+- Toque duplo podia gravar um pagamento duas vezes.
+
 ## Novidades da V3.0
 
 Visual novo, mais sofisticado (grafite + dourado champanhe) e correções
