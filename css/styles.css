@@ -667,3 +667,25 @@ a.link-suave { color: var(--cor-texto-destaque); font-weight: 650; text-decorati
 .cfg-item .info { flex: 1; min-width: 0; }
 .cfg-item .info .desc { font-weight: 600; font-size: 14.5px; }
 .cfg-item .info .meta { font-size: 12.5px; color: var(--cor-texto-suave); margin-top: 2px; }
+
+/* -------------------------------------------------------- cadastro (V3.1) */
+.cadastro-tela {
+  position: fixed; inset: 0; z-index: 90; overflow-y: auto; background: var(--cor-fundo);
+  padding: calc(32px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom));
+  display: flex;
+}
+.cadastro-form { width: 100%; max-width: 400px; margin: auto; }
+.cadastro-form .logo {
+  width: 56px; height: 56px; border-radius: 16px; background: #E6B94C; color: #17130A;
+  display: flex; align-items: center; justify-content: center; margin-bottom: 20px;
+}
+.cadastro-form h1, .falha-inicio h1 { font-size: 26px; font-weight: 750; letter-spacing: -0.03em; margin-bottom: 6px; }
+.cadastro-form > p { margin-bottom: 24px; }
+.cadastro-form .btn { min-height: 48px; }
+.erro-campo { color: var(--cor-despesa); font-size: 13px; margin-top: 6px; }
+.erro-campo:empty { display: none; }
+.campo input[aria-invalid="true"] { border-color: var(--cor-despesa); }
+.falha-inicio { max-width: 400px; margin: 20vh auto 0; padding: 24px; }
+.btn:focus-visible, .cadastro-form button:focus-visible { outline: 2px solid var(--cor-ouro); outline-offset: 2px; }
+.saudacao .nome { overflow-wrap: anywhere; }
+.ocultar-valores .sensivel .sensivel { filter: none; }
