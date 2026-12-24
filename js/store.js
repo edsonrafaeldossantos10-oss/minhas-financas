@@ -12,12 +12,15 @@ const Store = {
     return contas.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   },
 
-  async saldoDaConta(contaId, transacoes) {
+  // Saldo até a data informada (padrão: hoje). V3.1 (correção): lançamentos
+  // com data futura não entram no saldo antes do dia.
+  async saldoDaConta(contaId, transacoes, ate = todayISODate()) {
     const all = transacoes || await DB.getAll('transacoes');
     let saldo = 0;
     const conta = await DB.get('contas', contaId);
     if (conta) saldo += Number(conta.saldoInicial) || 0;
     for (const t of all) {
+      if (t.data > ate) continue;
       if (t.tipo === 'receita' && t.contaId === contaId) saldo += t.valor;
       else if (t.tipo === 'despesa' && t.contaId === contaId && t.formaPagamento !== 'credito') saldo -= t.valor;
       else if (t.tipo === 'investimento' && t.contaId === contaId) saldo -= t.valor;
@@ -29,17 +32,17 @@ const Store = {
     return saldo;
   },
 
-  async listContasComSaldo() {
+  async listContasComSaldo(ate = todayISODate()) {
     const [contas, transacoes] = await Promise.all([this.listContas(), DB.getAll('transacoes')]);
     const result = [];
     for (const conta of contas) {
-      result.push({ ...conta, saldoAtual: await this.saldoDaConta(conta.id, transacoes) });
+      result.push({ ...conta, saldoAtual: await this.saldoDaConta(conta.id, transacoes, ate) });
     }
     return result;
   },
 
-  async saldoTotal() {
-    const contas = await this.listContasComSaldo();
+  async saldoTotal(ate = todayISODate()) {
+    const contas = await this.listContasComSaldo(ate);
     return contas.reduce((sum, c) => sum + c.saldoAtual, 0);
   },
 
@@ -52,6 +55,27 @@ const Store = {
       if (cm > 12) { cm = 1; cy += 1; }
     }
     return `${cy}-${String(cm).padStart(2, '0')}`;
+  },
+
+  // Fatura em que um lançamento entra. Nas parcelas, conta os meses a partir
+  // da fatura da compra. V3.1 (correção): numa compra do dia 31, duas
+  // parcelas podiam cair na mesma fatura por causa dos meses curtos.
+  competenciaDoLancamento(t, diaFechamento) {
+    if (t.dataCompra && t.parcela) {
+      const base = this.competenciaDaFatura(t.dataCompra, diaFechamento);
+      return addMonthsToISODate(`${base}-01`, t.parcela.numero - 1).slice(0, 7);
+    }
+    return this.competenciaDaFatura(t.data, diaFechamento);
+  },
+
+  // Quanto falta pagar de uma fatura. V3.1 (correção): compra feita depois
+  // de pagar a fatura volta a aparecer como valor em aberto.
+  faltaPagarFatura(cartao, competencia, total, transacoes) {
+    if (!(cartao.faturasPagas || []).includes(competencia)) return total;
+    const pagamentos = transacoes.filter((t) => t.pagamentoFatura && t.cartaoPagoId === cartao.id && t.competenciaPaga === competencia);
+    if (!pagamentos.length) return 0; // paga em versão antiga, sem o vínculo
+    const falta = total - pagamentos.reduce((s, t) => s + t.valor, 0);
+    return falta > 0.004 ? Math.round(falta * 100) / 100 : 0;
   },
 
   competenciaAtual(diaFechamento) {
@@ -83,28 +107,28 @@ const Store = {
   },
 
   async resumoCartao(cartao, transacoes) {
-    const all = (transacoes || await DB.getAll('transacoes'))
-      .filter((t) => t.tipo === 'despesa' && t.cartaoId === cartao.id);
-    const faturasPagas = new Set(cartao.faturasPagas || []);
+    const todas = transacoes || await DB.getAll('transacoes');
+    const all = todas.filter((t) => t.tipo === 'despesa' && t.cartaoId === cartao.id);
     const competenciaAberta = this.competenciaAtual(cartao.diaFechamento);
 
     const porCompetencia = {};
     for (const t of all) {
-      const comp = this.competenciaDaFatura(t.data, cartao.diaFechamento);
+      const comp = this.competenciaDoLancamento(t, cartao.diaFechamento);
       porCompetencia[comp] = (porCompetencia[comp] || 0) + t.valor;
     }
+    // daqui em diante, só o que ainda falta pagar de cada fatura
+    for (const comp of Object.keys(porCompetencia)) {
+      porCompetencia[comp] = this.faltaPagarFatura(cartao, comp, porCompetencia[comp], todas);
+    }
 
-    // fatura atual já marcada como paga (pagamento antecipado) conta como zero
-    const faturaAtual = faturasPagas.has(competenciaAberta) ? 0 : (porCompetencia[competenciaAberta] || 0);
-    const limiteUtilizado = Object.entries(porCompetencia)
-      .filter(([comp]) => !faturasPagas.has(comp))
-      .reduce((sum, [, v]) => sum + v, 0);
+    const faturaAtual = porCompetencia[competenciaAberta] || 0;
+    const limiteUtilizado = Object.values(porCompetencia).reduce((sum, v) => sum + v, 0);
 
     // V3 (correção): faturas que JÁ FECHARAM e ainda não foram pagas também
     // aparecem (antes sumiam da tela assim que o mês virava e não havia como
     // marcá-las como pagas).
     const proximasCompetencias = Object.keys(porCompetencia)
-      .filter((c) => !faturasPagas.has(c) && porCompetencia[c] > 0)
+      .filter((c) => porCompetencia[c] > 0)
       .sort()
       .map((comp) => ({
         competencia: comp,
@@ -132,10 +156,11 @@ const Store = {
     const cartao = await DB.get('cartoes', cartaoId);
     if (!cartao) throw new Error('Cartão não encontrado.');
     const transacoes = await DB.getAll('transacoes');
-    const valor = transacoes
+    const total = transacoes
       .filter((t) => t.tipo === 'despesa' && t.cartaoId === cartaoId &&
-        this.competenciaDaFatura(t.data, cartao.diaFechamento) === competencia)
+        this.competenciaDoLancamento(t, cartao.diaFechamento) === competencia)
       .reduce((sum, t) => sum + t.valor, 0);
+    const valor = this.faltaPagarFatura(cartao, competencia, total, transacoes);
 
     const faturasPagas = new Set(cartao.faturasPagas || []);
     faturasPagas.add(competencia);
@@ -205,6 +230,7 @@ const Store = {
       formaPagamento: dados.formaPagamento || null,
       observacao: dados.observacao || '',
       recorrenteId: dados.recorrenteId || null,
+      cicloPago: dados.cicloPago || null,
       compraId: null,
       parcela: null,
       criadoEm: nowISO(),
@@ -212,7 +238,7 @@ const Store = {
 
     if (dados.tipo === 'despesa' && dados.parcelas && Number(dados.parcelas) > 1) {
       const total = Number(dados.parcelas);
-      const valorParcela = Math.round((base.valor / total) * 100) / 100;
+      const valorParcela = Math.floor(Math.round(base.valor * 100) / total) / 100;
       const compraId = uid();
       const lancamentos = [];
       let somaDistribuida = 0;
@@ -226,6 +252,7 @@ const Store = {
           valor,
           data: addMonthsToISODate(dados.data, i),
           compraId,
+          dataCompra: dados.data,
           parcela: { numero: i + 1, total },
           descricao: `${base.descricao} (${i + 1}/${total})`,
         });
@@ -257,6 +284,8 @@ const Store = {
       formaPagamento: dados.formaPagamento || null,
       observacao: dados.observacao || '',
     };
+    // data trocada à mão: a fatura passa a seguir a nova data
+    if (atual.dataCompra && dados.data !== atual.data) delete atualizado.dataCompra;
     await DB.put('transacoes', atualizado);
     return atualizado;
   },
@@ -269,6 +298,16 @@ const Store = {
     } else {
       await DB.delete('transacoes', id);
     }
+    // V3.1 (correção): apagar o pagamento reabre a fatura (antes o dinheiro
+    // voltava para a conta e a fatura continuava como paga).
+    if (t.pagamentoFatura && t.cartaoPagoId) {
+      const cartao = await DB.get('cartoes', t.cartaoPagoId);
+      const restantes = (await DB.getAll('transacoes'))
+        .some((x) => x.pagamentoFatura && x.cartaoPagoId === t.cartaoPagoId && x.competenciaPaga === t.competenciaPaga);
+      if (cartao && !restantes) {
+        await DB.put('cartoes', { ...cartao, faturasPagas: (cartao.faturasPagas || []).filter((c) => c !== t.competenciaPaga) });
+      }
+    }
   },
 
   async listTransacoes({ inicio, fim, tipo, categoria, contaId, cartaoId, busca } = {}) {
@@ -277,7 +316,7 @@ const Store = {
     if (fim) all = all.filter((t) => t.data <= fim);
     if (tipo) all = all.filter((t) => t.tipo === tipo);
     if (categoria) all = all.filter((t) => t.categoria === categoria);
-    if (contaId) all = all.filter((t) => t.contaId === contaId || t.contaDestinoId === contaId);
+    if (contaId) all = all.filter((t) => (t.contaId === contaId && t.formaPagamento !== 'credito') || t.contaDestinoId === contaId);
     if (cartaoId) all = all.filter((t) => t.cartaoId === cartaoId);
     if (busca) {
       const q = busca.trim().toLowerCase();
@@ -385,7 +424,7 @@ const Store = {
       const top = categoriasDespesa[0];
       insights.push({
         emoji: '🛒',
-        texto: `${top.categoria} foi sua maior categoria de despesas este mês (${formatBRL(top.valor)}, ${top.pct.toFixed(0)}%).`,
+        texto: `${escapeHTML(top.categoria)} foi sua maior categoria de despesas este mês (${dinheiroHTML(top.valor)}, ${top.pct.toFixed(0)}%).`,
       });
     }
 
@@ -412,13 +451,13 @@ const Store = {
       .map((m) => ({ ...m, pct: (m.valorAtual / m.valorMeta) * 100 }))
       .sort((a, b) => b.pct - a.pct)[0];
     if (metaEmProgresso && metaEmProgresso.pct >= 50) {
-      insights.push({ emoji: '🎯', texto: `Você está a ${(100 - metaEmProgresso.pct).toFixed(0)}% de atingir sua meta "${metaEmProgresso.nome}".` });
+      insights.push({ emoji: '🎯', texto: `Você está a ${(100 - metaEmProgresso.pct).toFixed(0)}% de atingir sua meta "${escapeHTML(metaEmProgresso.nome)}".` });
     }
 
     if (atual.resultado < 0) {
-      insights.push({ emoji: '⚠️', texto: `Suas despesas ficaram maiores que suas receitas este mês (${formatBRL(atual.resultado)}).` });
+      insights.push({ emoji: '⚠️', texto: `Suas despesas ficaram maiores que suas receitas este mês (${dinheiroHTML(atual.resultado)}).` });
     } else if (atual.receitas > 0) {
-      insights.push({ emoji: '✅', texto: `Você economizou ${formatBRL(atual.resultado)} este mês.` });
+      insights.push({ emoji: '✅', texto: `Você economizou ${dinheiroHTML(atual.resultado)} este mês.` });
     }
 
     return insights.slice(0, 4);
@@ -450,7 +489,9 @@ const Store = {
       const hojeSemana = refDate.getDay();
       let diff = diaSemana - hojeSemana;
       if (diff < 0) diff += 7;
-      return isoDateForYearMonthDay(y, m, d + diff);
+      // V3.1 (correção): na virada do mês gerava datas como "31/02".
+      const dt = new Date(y, m, d + diff);
+      return isoDateForYearMonthDay(dt.getFullYear(), dt.getMonth(), dt.getDate());
     }
     const diaEsteMes = Math.min(Number(recorrente.diaVencimento), daysInMonth(y, m));
     const vencEsteMes = isoDateForYearMonthDay(y, m, diaEsteMes);
@@ -460,35 +501,77 @@ const Store = {
     return isoDateForYearMonthDay(proxMesData.getFullYear(), proxMesData.getMonth(), diaProxMes);
   },
 
-  vencimentoAnterior(recorrente, vencimentoAtual) {
-    if (recorrente.periodicidade === 'anual') return addMonthsToISODate(vencimentoAtual, -12);
-    if (recorrente.periodicidade === 'semanal') {
-      const [y, m, d] = vencimentoAtual.split('-').map(Number);
-      const dt = new Date(y, m - 1, d - 7);
-      return isoDateForYearMonthDay(dt.getFullYear(), dt.getMonth(), dt.getDate());
-    }
-    return addMonthsToISODate(vencimentoAtual, -1);
+  // Identifica o ciclo de um vencimento (mês, ano ou semana). Trocar o dia do
+  // vencimento não perde os pagamentos já feitos no mês.
+  cicloDoVencimento(r, vencimento) {
+    if (r.periodicidade === 'anual') return vencimento.slice(0, 4);
+    if (r.periodicidade === 'semanal') return vencimento;
+    return vencimento.slice(0, 7);
   },
 
+  // Vencimentos desde o cadastro da conta fixa até o próximo (inclusive).
+  vencimentosDesdeCadastro(r) {
+    const proximo = this.proximoVencimento(r);
+    const inicio = r.dataBase || todayISODate();
+    const lista = [proximo];
+    for (let i = 1; i <= 60; i++) {
+      let ref;
+      if (r.periodicidade === 'semanal') {
+        const [py, pm, pd] = proximo.split('-').map(Number);
+        const dt = new Date(py, pm - 1, pd - 7 * i);
+        ref = isoDateForYearMonthDay(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      } else {
+        const passo = r.periodicidade === 'anual' ? 12 : 1;
+        const mes = addMonthsToISODate(`${proximo.slice(0, 7)}-01`, -passo * i);
+        const [ay, am] = mes.split('-').map(Number);
+        // dia cadastrado (31, por exemplo), ajustado ao tamanho de cada mês
+        ref = isoDateForYearMonthDay(ay, am - 1, Math.min(Number(r.diaVencimento) || 1, daysInMonth(ay, am - 1)));
+      }
+      if (ref < inicio) break;
+      lista.unshift(ref);
+    }
+    return lista;
+  },
+
+  ciclosPagos(r, vencimentos, transacoes) {
+    const pagos = new Set();
+    const antigos = [];
+    transacoes.filter((t) => t.recorrenteId === r.id).forEach((t) => {
+      if (t.cicloPago) pagos.add(t.cicloPago);
+      else antigos.push(t.data);
+    });
+    // Pagamentos de versões antigas não dizem a qual vencimento pertencem:
+    // cobrem o último vencido em aberto ou, se não houver, o seguinte.
+    antigos.sort().forEach((data) => {
+      const emAberto = vencimentos.filter((v) => !pagos.has(this.cicloDoVencimento(r, v)));
+      const atrasados = emAberto.filter((v) => v < data);
+      const alvo = atrasados[atrasados.length - 1] || emAberto.find((v) => v >= data);
+      if (alvo) pagos.add(this.cicloDoVencimento(r, alvo));
+    });
+    return pagos;
+  },
+
+  // V3.1 (correção): conta vencida e não paga continua na lista como
+  // "Vencida" (antes pulava para o mês seguinte), e pagar em atraso não marca
+  // mais o mês seguinte como pago.
   async listRecorrentesComStatus() {
     const [recorrentes, transacoes] = await Promise.all([this.listRecorrentes(), DB.getAll('transacoes')]);
     const hoje = todayISODate();
     return recorrentes.filter((r) => r.ativo !== false).map((r) => {
-      const vencimento = this.proximoVencimento(r);
-      const anterior = this.vencimentoAnterior(r, vencimento);
-      // "pago" = já existe um lançamento vinculado a esta conta fixa feito depois do vencimento anterior
-      // (cobre tanto pagar adiantado quanto pagar em atraso, sempre em relação ao ciclo mais recente).
-      const pagoNoPeriodo = transacoes.some((t) => t.recorrenteId === r.id && t.data > anterior);
+      const vencimentos = this.vencimentosDesdeCadastro(r);
+      const pagos = this.ciclosPagos(r, vencimentos, transacoes);
+      const emAberto = vencimentos.filter((v) => !pagos.has(this.cicloDoVencimento(r, v)));
+      const vencimento = emAberto[0] || vencimentos[vencimentos.length - 1];
       const diasParaVencer = Math.round((new Date(`${vencimento}T00:00:00`) - new Date(`${hoje}T00:00:00`)) / 86400000);
       let status = 'proximo';
-      if (pagoNoPeriodo) status = 'pago';
+      if (!emAberto.length) status = 'pago';
       else if (diasParaVencer < 0) status = 'vencido';
       else if (diasParaVencer > 5) status = 'futuro';
-      return { ...r, vencimento, status, diasParaVencer };
+      return { ...r, vencimento, ciclo: this.cicloDoVencimento(r, vencimento), status, diasParaVencer };
     }).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   },
 
-  async pagarRecorrente(recorrenteId, contaId, data, valor) {
+  async pagarRecorrente(recorrenteId, contaId, data, valor, cicloPago) {
     const r = await DB.get('recorrentes', recorrenteId);
     if (!r) throw new Error('Conta recorrente não encontrada.');
     await this.criarLancamento({
@@ -500,6 +583,7 @@ const Store = {
       contaId,
       formaPagamento: 'debito',
       recorrenteId: r.id,
+      cicloPago,
     });
   },
 
@@ -519,6 +603,10 @@ const Store = {
   },
 
   // --------------------------------------------------------------- Perfil
+  async salvarNome(nome) {
+    await DB.put('configuracoes', { chave: 'nome_usuario', valor: nome.trim() });
+  },
+
   async nomeUsuario() {
     const cfg = await DB.get('configuracoes', 'nome_usuario');
     return (cfg && cfg.valor) || '';

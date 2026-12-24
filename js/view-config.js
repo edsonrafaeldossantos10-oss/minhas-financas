@@ -87,7 +87,8 @@ Views.configuracoes = {
         const payload = JSON.parse(texto);
         await DB.importAll(payload);
         App.toast('Backup importado com sucesso!');
-        App.navigate('dashboard');
+        if (await Cadastro.necessario()) await Cadastro.mostrarTela(() => App.navigate('dashboard'));
+        else App.navigate('dashboard');
       } catch (err) {
         App.toast('Não foi possível importar: ' + err.message);
       }
@@ -106,9 +107,11 @@ Views.configuracoes = {
     },
 
     async mudarNome() {
-      const nome = await App.pedirTexto('Como quer ser chamada(o)?', { placeholder: 'Seu nome' });
+      const nome = await App.pedirTexto('Seu nome', { placeholder: 'Como quer aparecer no app', valor: await Store.nomeUsuario() });
       if (nome == null) return;
-      await DB.put('configuracoes', { chave: 'nome_usuario', valor: nome.trim() });
+      if (!nome.trim()) { App.toast('Informe um nome.'); return; }
+      await Store.salvarNome(nome);
+      App.toast('Nome atualizado.');
       App.refresh();
     },
 
@@ -129,7 +132,8 @@ Views.configuracoes = {
       const id = el.dataset.id;
       const categoria = await DB.get('categorias', id);
       const emUso = await Store.listTransacoes({ categoria: categoria.nome });
-      if (emUso.length > 0) {
+      const emContaFixa = (await DB.getAll('recorrentes')).some((r) => r.categoria === categoria.nome);
+      if (emUso.length > 0 || emContaFixa) {
         App.toast('Essa categoria está em uso e não pode ser excluída.');
         return;
       }
@@ -237,7 +241,7 @@ Views.configuracoes = {
   },
 };
 
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.1.0';
 
 function categoriaItemHTML(c) {
   return `

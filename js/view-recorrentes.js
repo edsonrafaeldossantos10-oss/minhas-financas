@@ -13,7 +13,7 @@ Views.recorrentes = {
       ${lista.length ? `
       <div class="card card-destaque mb-12">
         <div class="texto-fraco">Total das contas fixas mensais</div>
-        <div class="resultado-linha"><div class="valor-grande sensivel">${formatBRL(totalMensal)}</div><span class="badge futuro">${lista.length} conta${lista.length > 1 ? 's' : ''}</span></div>
+        <div class="resultado-linha"><div class="valor-grande sensivel">${dinheiroHTML(totalMensal)}</div><span class="badge futuro">${lista.length} conta${lista.length > 1 ? 's' : ''}</span></div>
       </div>` : ''}
       ${lista.length ? lista.map((r) => `
         <div class="card">
@@ -21,14 +21,14 @@ Views.recorrentes = {
             <span class="icone-tipo ${r.status === 'vencido' ? 'despesa' : r.status === 'pago' ? 'receita' : 'neutro'}">${r.categoria && ICONES_CATEGORIA[r.categoria] ? ICONES_CATEGORIA[r.categoria] : icon('repetir', 18)}</span>
             <div class="info">
               <div class="desc">${escapeHTML(r.descricao)}</div>
-              <div class="meta">${descricaoVencimento(r)} · próximo ${formatDateBR(r.vencimento)}</div>
+              <div class="meta">${descricaoVencimento(r)} · ${r.status === 'vencido' ? 'venceu' : 'próximo'} ${formatDateBR(r.vencimento)}</div>
             </div>
             <span class="badge ${r.status}">${rotuloStatus(r.status)}</span>
           </div>
           <div class="resultado-linha mt-12">
-            <div style="font-weight:750; font-size:18px; letter-spacing:-0.02em;" class="sensivel">${formatBRL(r.valor)}</div>
+            <div style="font-weight:750; font-size:18px; letter-spacing:-0.02em;" class="sensivel">${dinheiroHTML(r.valor)}</div>
             <div class="linha-botoes">
-              ${r.status !== 'pago' ? `<button class="btn btn-primario btn-sm" data-action="pagar" data-id="${r.id}">${icon('check', 16)} Pagar</button>` : ''}
+              ${r.status !== 'pago' ? `<button class="btn btn-primario btn-sm" data-action="pagar" data-id="${r.id}" data-ciclo="${r.ciclo}">${icon('check', 16)} Pagar</button>` : ''}
               <button class="btn btn-outline btn-sm" data-action="editar" data-id="${r.id}" aria-label="Editar">${icon('editar', 16)}</button>
             </div>
           </div>
@@ -77,7 +77,7 @@ Views.recorrentes = {
         const valor = parseValorInput(document.getElementById('valor-pagar-recorrente').value);
         const data = document.getElementById('data-pagar-recorrente').value || todayISODate();
         if (!valor || valor <= 0) { App.toast('Informe um valor válido.'); return; }
-        await Store.pagarRecorrente(r.id, contaId, data, valor);
+        await Store.pagarRecorrente(r.id, contaId, data, valor, el.dataset.ciclo);
         App.closeModal('pagar-recorrente-modal');
         App.toast('Conta marcada como paga!');
         App.refresh();
@@ -164,6 +164,9 @@ Views.recorrentes = {
       const valor = parseValorInput(fd.get('valor'));
       if (!valor || valor <= 0) { App.toast('Informe um valor válido.'); return; }
       const id = formEl.dataset.editando || uid();
+      const diaSemana = p === 'semanal' ? Number(fd.get('diaSemana')) : null;
+      // mudou a repetição: recomeça a contagem dos vencimentos a partir de hoje
+      const mudouCiclo = r && (r.periodicidade !== p || (p === 'semanal' && Number(r.diaSemana) !== diaSemana));
       await DB.put('recorrentes', {
         id,
         descricao: fd.get('descricao').trim(),
@@ -172,8 +175,8 @@ Views.recorrentes = {
         periodicidade: p,
         diaVencimento: p === 'semanal' ? null : dia,
         mesVencimento: p === 'anual' ? Number(fd.get('mesVencimento')) : null,
-        diaSemana: p === 'semanal' ? Number(fd.get('diaSemana')) : null,
-        dataBase: r && r.dataBase ? r.dataBase : todayISODate(),
+        diaSemana,
+        dataBase: r && r.dataBase && !mudouCiclo ? r.dataBase : todayISODate(),
         ativo: true,
       });
       App.closeModal('form-recorrente');

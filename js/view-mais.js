@@ -18,7 +18,9 @@ Views.mais = {
         { view: 'configuracoes', icone: 'ajustes', cor: 'neutro', label: 'Configurações', sub: 'Aparência, PIN, backup, categorias' },
       ],
     ];
-    return grupos.map((itens) => `
+    const instalar = App.deferredInstallPrompt ? `
+      <button class="btn btn-primario mb-12" data-action="instalar">${icon('baixar', 18)} Instalar na tela inicial</button>` : '';
+    return instalar + grupos.map((itens) => `
       <div class="card mb-12">
         ${itens.map((i) => `
           <div class="lista-item" data-action="ir" data-view="${i.view}">
@@ -30,5 +32,7 @@ Views.mais = {
       </div>`).join('') + `<div class="texto-fraco texto-centro mt-16">Minhas Finanças · versão ${APP_VERSION}</div>`;
   },
 
-  actions: {},
+  actions: {
+    instalar: () => App.instalar(),
+  },
 };

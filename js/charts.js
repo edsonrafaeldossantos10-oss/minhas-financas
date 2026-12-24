@@ -53,7 +53,7 @@ function desenharBarras(canvas, dados) {
   ctx.clearRect(0, 0, w, h);
   if (!dados.length) return;
   const max = Math.max(...dados.map((d) => d.valor), 1);
-  const padTop = 10, padBottom = 34, padSide = 8;
+  const padTop = 22, padBottom = 34, padSide = 8;
   const larguraDisponivel = w - padSide * 2;
   const n = dados.length;
   const gap = 10;

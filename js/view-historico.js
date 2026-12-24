@@ -41,8 +41,8 @@ Views.historico = {
     const grupos = agruparPorData(transacoes);
     return `
       <div class="grid-2 mt-12">
-        <div class="kpi-mini receita"><div class="rotulo">Entradas</div><div class="valor sensivel">${formatBRL(entradas)}</div></div>
-        <div class="kpi-mini despesa"><div class="rotulo">Saídas</div><div class="valor sensivel">${formatBRL(saidas)}</div></div>
+        <div class="kpi-mini receita"><div class="rotulo">Entradas</div><div class="valor sensivel">${dinheiroHTML(entradas)}</div></div>
+        <div class="kpi-mini despesa"><div class="rotulo">Saídas</div><div class="valor sensivel">${dinheiroHTML(saidas)}</div></div>
       </div>
       ${Object.entries(grupos).map(([data, itens]) => `
         <div class="section-title">${rotuloDia(data)}</div>

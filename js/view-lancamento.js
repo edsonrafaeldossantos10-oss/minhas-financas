@@ -214,7 +214,8 @@ Views.lancar = {
         valor: parseValorInput(fd.get('valor')),
         data: fd.get('data'),
         categoria: fd.get('categoria') && fd.get('categoria') !== '__nova__' ? fd.get('categoria') : null,
-        contaId: fd.get('contaId') || null,
+        // no crédito quem paga é o cartão; a conta só entra ao pagar a fatura
+        contaId: formaPagamento === 'credito' ? null : (fd.get('contaId') || null),
         contaDestinoId: fd.get('contaDestinoId') || null,
         formaPagamento,
         cartaoId: formaPagamento === 'credito' ? (fd.get('cartaoId') || null) : null,

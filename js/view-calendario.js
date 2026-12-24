@@ -103,13 +103,13 @@ function eventoHTML(e) {
   if (e.origem === 'recorrente') {
     return `<div class="lista-item" data-action="abrirRecorrentes">
       <span class="icone-tipo despesa">${icon('repetir', 18)}</span>
-      <div class="info"><div class="desc">${escapeHTML(e.item.descricao)}</div><div class="meta">Conta fixa · ${formatBRL(e.item.valor)}</div></div>
+      <div class="info"><div class="desc">${escapeHTML(e.item.descricao)}</div><div class="meta">Conta fixa · ${dinheiroHTML(e.item.valor)}</div></div>
       <span class="badge ${e.item.status}">${rotuloStatus(e.item.status)}</span>
     </div>`;
   }
   return `<div class="lista-item" data-action="abrirCartoes">
     <span class="icone-tipo ouro">${icon('cartao', 18)}</span>
     <div class="info"><div class="desc">Fatura ${escapeHTML(e.item.cartao)}</div><div class="meta">Vencimento da fatura</div></div>
-    <span class="valor despesa sensivel">${formatBRL(e.item.valor)}</span>
+    <span class="valor despesa sensivel">${dinheiroHTML(e.item.valor)}</span>
   </div>`;
 }

@@ -22,10 +22,10 @@ Views.cartoes = {
             <span class="chip-cc"></span>
           </div>
           <div class="cc-rotulo">Fatura atual</div>
-          <div class="cc-valor sensivel">${formatBRL(r.faturaAtual)}</div>
+          <div class="cc-valor sensivel">${dinheiroHTML(r.faturaAtual)}</div>
           <div class="cc-barra"><div class="fill" style="width:${pct}%; ${pct > 85 ? 'background:#FF6B81' : ''}"></div></div>
-          <div class="cc-rodape"><span>Disponível <strong class="sensivel">${formatBRL(r.limiteDisponivel)}</strong></span><span>Limite ${formatBRL(c.limite)}</span></div>
-          ${r.faturaFechada > 0 ? `<div class="cc-rodape" style="color:#FFB547; margin-top:10px;"><span>Fatura fechada a pagar</span><strong>${formatBRL(r.faturaFechada)}</strong></div>` : ''}
+          <div class="cc-rodape"><span>Disponível <strong class="sensivel">${dinheiroHTML(r.limiteDisponivel)}</strong></span><span>Limite ${dinheiroHTML(c.limite)}</span></div>
+          ${r.faturaFechada > 0 ? `<div class="cc-rodape" style="color:#FFB547; margin-top:10px;"><span>Fatura fechada a pagar</span><strong>${dinheiroHTML(r.faturaFechada)}</strong></div>` : ''}
         </div>`;
     }));
     return linhas.join('') + `<button class="btn btn-secundario mt-16" data-action="novoCartao">${icon('mais', 18)} Adicionar cartão</button>`;
@@ -108,11 +108,13 @@ Views['cartao-detalhe'] = {
     const competencia = this.competenciaVista || resumo.competenciaAberta;
     const despesasDaFatura = transacoes
       .filter((t) => t.tipo === 'despesa' && t.cartaoId === cartao.id &&
-        Store.competenciaDaFatura(t.data, cartao.diaFechamento) === competencia)
+        Store.competenciaDoLancamento(t, cartao.diaFechamento) === competencia)
       .sort((a, b) => b.data.localeCompare(a.data));
     const totalFatura = despesasDaFatura.reduce((s, t) => s + t.valor, 0);
     const pct = cartao.limite > 0 ? Math.min(100, (resumo.limiteUtilizado / cartao.limite) * 100) : 0;
-    const paga = (cartao.faturasPagas || []).includes(competencia);
+    const temPagamento = (cartao.faturasPagas || []).includes(competencia);
+    const falta = Store.faltaPagarFatura(cartao, competencia, totalFatura, transacoes);
+    const paga = temPagamento && falta === 0;
 
     return `
       <div class="cc">
@@ -124,9 +126,9 @@ Views['cartao-detalhe'] = {
           <span class="chip-cc"></span>
         </div>
         <div class="cc-rotulo">Limite disponível</div>
-        <div class="cc-valor sensivel">${formatBRL(resumo.limiteDisponivel)}</div>
+        <div class="cc-valor sensivel">${dinheiroHTML(resumo.limiteDisponivel)}</div>
         <div class="cc-barra"><div class="fill" style="width:${pct}%; ${pct > 85 ? 'background:#FF6B81' : ''}"></div></div>
-        <div class="cc-rodape"><span>Usado ${formatBRL(resumo.limiteUtilizado)}</span><span>Limite ${formatBRL(cartao.limite)}</span></div>
+        <div class="cc-rodape"><span>Usado ${dinheiroHTML(resumo.limiteUtilizado)}</span><span>Limite ${dinheiroHTML(cartao.limite)}</span></div>
       </div>
       <div class="linha-botoes mt-12">
         <button class="btn btn-secundario btn-sm" data-action="editar">${icon('editar', 16)} Editar</button>
@@ -143,7 +145,7 @@ Views['cartao-detalhe'] = {
               <div class="meta">Vence ${formatDateBR(f.vencimento)}</div>
             </div>
             <div style="text-align:right;">
-              <div class="valor despesa sensivel">${formatBRL(f.valor)}</div>
+              <div class="valor despesa sensivel">${dinheiroHTML(f.valor)}</div>
               <span class="badge ${f.status}" style="margin-top:4px;">${{ fechada: 'Fechada', aberta: 'Aberta', futura: 'Futura' }[f.status]}</span>
             </div>
           </div>
@@ -157,12 +159,13 @@ Views['cartao-detalhe'] = {
         <div class="resultado-linha mb-8">
           <div>
             <div class="texto-fraco">Total da fatura · vence ${formatDateBR(Store.vencimentoDaCompetencia(competencia, cartao.diaVencimento, cartao.diaFechamento))}</div>
-            <div class="valor-grande sensivel">${formatBRL(totalFatura)}</div>
+            <div class="valor-grande sensivel">${dinheiroHTML(totalFatura)}</div>
           </div>
           ${paga ? `<span class="badge pago">Paga</span>` : ''}
         </div>
+        ${temPagamento && falta > 0 ? `<div class="texto-suave mb-12">Já há um pagamento nesta fatura. Falta pagar <strong>${dinheiroHTML(falta)}</strong>.</div>` : ''}
         ${totalFatura > 0 && !paga ? `<button class="btn btn-primario mb-12" data-action="pagarFatura" data-comp="${competencia}">${icon('check', 18)} Marcar esta fatura como paga</button>` : ''}
-        ${paga ? `<button class="btn btn-outline btn-sm mb-12" data-action="desfazerPagamento" data-comp="${competencia}">Desfazer pagamento</button>` : ''}
+        ${temPagamento ? `<button class="btn btn-outline btn-sm mb-12" data-action="desfazerPagamento" data-comp="${competencia}">Desfazer pagamento</button>` : ''}
         ${despesasDaFatura.length ? despesasDaFatura.map(itemLancamentoHTML).join('') : vazioMini('🧾', 'Nenhuma compra nesta fatura.')}
       </div>
     `;
@@ -201,14 +204,16 @@ Views['cartao-detalhe'] = {
       const cartaoId = App.current.params.id;
       const competencia = el.dataset.comp;
       const cartao = await DB.get('cartoes', cartaoId);
-      const valor = (await DB.getAll('transacoes'))
-        .filter((t) => t.tipo === 'despesa' && t.cartaoId === cartaoId && Store.competenciaDaFatura(t.data, cartao.diaFechamento) === competencia)
+      const transacoes = await DB.getAll('transacoes');
+      const total = transacoes
+        .filter((t) => t.tipo === 'despesa' && t.cartaoId === cartaoId && Store.competenciaDoLancamento(t, cartao.diaFechamento) === competencia)
         .reduce((s, t) => s + t.valor, 0);
+      const valor = Store.faltaPagarFatura(cartao, competencia, total, transacoes);
       if (valor <= 0) { App.toast('Não há valor nesta fatura.'); return; }
       const contas = await Store.listContas();
       App.showModal(`
         <div class="folha-topo"><h2>Pagar fatura</h2><button type="button" class="fechar" data-close-modal>${icon('fechar', 16)}</button></div>
-        <p class="texto-suave mb-12">Fatura de <strong>${Store.rotuloCompetencia(competencia)}</strong>: <strong>${formatBRL(valor)}</strong></p>
+        <p class="texto-suave mb-12">Fatura de <strong>${Store.rotuloCompetencia(competencia)}</strong>: <strong>${dinheiroHTML(valor)}</strong></p>
         <div class="campo">
           <label>Pago com qual conta?</label>
           <select id="select-conta-pagamento">
