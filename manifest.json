@@ -6,10 +6,14 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#09090B",
-  "theme_color": "#09090B",
+  "background_color": "#2340C8",
+  "theme_color": "#2340C8",
   "lang": "pt-BR",
   "categories": ["finance", "productivity"],
+  "shortcuts": [
+    { "name": "Lançar falando", "short_name": "Falar", "url": "./index.html#/falar", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Nova despesa", "url": "./index.html#/lancar?tipo=despesa", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

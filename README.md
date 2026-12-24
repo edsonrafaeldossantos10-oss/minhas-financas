@@ -149,6 +149,29 @@ são completamente independentes do código do app.
 
 ---
 
+## Novidades da V4.1
+
+- **Lançar falando ou escrevendo:** "Entrada de 200, Pix da mãe. Saída 50,
+  posto de gasolina" vira dois lançamentos com tipo, valor, categoria, data e
+  conta, para conferir e salvar com um toque. Entende "ontem", "dia 10", "no
+  cartão em 3 vezes", números por extenso e texto colado do WhatsApp.
+- A voz usa o reconhecimento do navegador (precisa de internet e envia o áudio
+  ao serviço dele). A interpretação (`js/interprete.js`) roda no aparelho.
+- Atalho "Lançar falando" ao segurar o ícone do app no Android.
+- A conta sugerida passa a ser a do último lançamento.
+
+## Novidades da V4.0
+
+Identidade visual nova, inspirada em cartaz concretista: cor chapada, formas
+geométricas e números grandes. Regras em `DESIGN.md`.
+
+- Azul-cobalto no lugar do preto com dourado; tema claro passa a ser o padrão
+  e o escuro continua em Configurações → Aparência.
+- Fonte Archivo e ícones Lucide dentro do app, sem emojis e sem baixar nada
+  de fora (funciona offline de verdade).
+- Ícone do app e imagem de prévia para o link no WhatsApp.
+- Nenhum dado é alterado.
+
 ## Novidades da V3.1
 
 - **Cadastro na primeira abertura:** cada pessoa informa o próprio nome e, se
